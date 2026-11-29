@@ -14,14 +14,17 @@ export function VehicleSelector({
   tiers,
   transition,
   onVehicleTransition,
+  clearTimeSlotError,
 }: Pick<BookingViewState, 'catalogue' | 'selected' | 'draft' | 'setDraft' | 'tiers'> & {
   catalogue: Catalogue;
   selected: Vehicle;
   transition: VehicleTransition | null;
   onVehicleTransition: (fromVehicleId: string, toVehicleId: string) => void;
+  clearTimeSlotError: () => void;
 }) {
   const chooseVehicle = (vehicleId: string) => {
     if (vehicleId === draft.vehicleId) return;
+    clearTimeSlotError();
     onVehicleTransition(draft.vehicleId, vehicleId);
     setDraft((current) => ({ ...current, vehicleId }));
   };

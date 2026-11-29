@@ -45,6 +45,7 @@ import { createRouteTicket } from './moving-routing.js';
 import { normalizePhone } from '../identity/auth.js';
 import { movingPriceInput } from './moving-price-input.js';
 import { repriceProvisionalQuote } from './reprice-provisional-quote.js';
+import { sameAppointmentHour } from '../../../../../shared/appointment-time.js';
 import {
   applyCurrentPricingSnapshot,
   capturePricingSnapshot as captureMovingPricingSnapshot,
@@ -56,6 +57,62 @@ import {
   purgeTrashedBooking,
   restoreTrashedBooking,
 } from './moving-trash.js';
+
+async function hasClientVehicleSlotConflict(
+  bookings: BookingRepository,
+  input: {
+    vehicleId: string;
+    date: string;
+    timeSlot: string;
+    exceptBookingId?: string;
+  },
+) {
+  const listBookings = bookings.list;
+  if (typeof listBookings !== 'function') return false;
+  const sameVehicleBookings = await listBookings.call(bookings, undefined, input.vehicleId, false);
+  return sameVehicleBookings.some(
+    (booking) =>
+      booking.id !== input.exceptBookingId &&
+      booking.status !== 'cancelled' &&
+      booking.date === input.date &&
+      sameAppointmentHour(booking.timeSlot, input.timeSlot),
+  );
+}
+
+function clientVehicleSlotConflictMessage(vehicleName: string, date: string, timeSlot: string) {
+  const dateLabel = `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}`;
+  const hourLabel = timeSlot.slice(0, 2);
+  return `Le véhicule ${vehicleName} est déjà réservé le ${dateLabel} sur la tranche de ${hourLabel} h. Choisissez un autre véhicule ou une autre heure.`;
+}
+
+async function requireClientVehicleSlotAvailable(
+  bookings: BookingRepository,
+  user: User,
+  input: {
+    vehicleId: string;
+    vehicleName: string;
+    date: string | null;
+    timeSlot: string;
+    exceptBookingId?: string;
+  },
+) {
+  if (user.role !== 'client' || !input.date) return;
+  if (
+    !(await hasClientVehicleSlotConflict(bookings, {
+      vehicleId: input.vehicleId,
+      date: input.date,
+      timeSlot: input.timeSlot,
+      exceptBookingId: input.exceptBookingId,
+    }))
+  )
+    return;
+
+  throw new AppError(
+    409,
+    clientVehicleSlotConflictMessage(input.vehicleName, input.date, input.timeSlot),
+  );
+}
+
 export class MovingService implements MovingUseCases {
   constructor(
     private bookings: BookingRepository,
@@ -101,6 +158,30 @@ export class MovingService implements MovingUseCases {
       )
     ).estimate;
   }
+  async checkClientVehicleSlot(
+    user: User,
+    input: { vehicleId: string; date: string; timeSlot: string; bookingId?: string },
+  ) {
+    requireActiveUser(user);
+    requireValue(user.role === 'client', 'Cette vérification est réservée au client.');
+    const existingBooking = input.bookingId ? await this.get(user, input.bookingId) : null;
+    const catalogue = await this.catalogue.get();
+    const vehicle = catalogue.vehicles.find((item) => item.id === input.vehicleId);
+    if (!vehicle || vehicle.active === false) throw new AppError(409, messages.vehiculeInconnu);
+
+    const conflict = await hasClientVehicleSlotConflict(this.bookings, {
+      vehicleId: input.vehicleId,
+      date: input.date,
+      timeSlot: input.timeSlot,
+      exceptBookingId: existingBooking?.id,
+    });
+    return conflict
+      ? {
+          available: false,
+          message: clientVehicleSlotConflictMessage(vehicle.name, input.date, input.timeSlot),
+        }
+      : { available: true };
+  }
   async create(user: User, input: BookingInput) {
     requireActiveUser(user);
     requireValue(
@@ -133,6 +214,12 @@ export class MovingService implements MovingUseCases {
           'Ce créneau n’est plus disponible. Choisissez un autre horaire.',
         );
     }
+    await requireClientVehicleSlotAvailable(this.bookings, user, {
+      vehicleId: input.vehicleId,
+      vehicleName: vehicle.name,
+      date: input.date,
+      timeSlot: input.timeSlot,
+    });
     const id = this.ids.next();
     const pricingSnapshot = await this.capturePricingSnapshot(vehiclePrices);
     const provisionalQuote =
@@ -232,6 +319,18 @@ export class MovingService implements MovingUseCases {
       input.date,
     );
     if (input.date) validateDate(input.date, this.clock.now(), settings, input.timeSlot);
+    if (
+      input.date !== booking.date ||
+      input.timeSlot !== booking.timeSlot ||
+      input.vehicleId !== booking.vehicle.id
+    )
+      await requireClientVehicleSlotAvailable(this.bookings, user, {
+        vehicleId: input.vehicleId,
+        vehicleName: currentVehicle.name,
+        date: input.date,
+        timeSlot: input.timeSlot,
+        exceptBookingId: booking.id,
+      });
     if (input.timeSlot !== booking.timeSlot) {
       requireValue(
         isAvailableBookingSlot(input.timeSlot, settings),
@@ -638,6 +737,14 @@ export class MovingService implements MovingUseCases {
           'Ce créneau n’est plus disponible. Choisissez un autre horaire.',
         );
     }
+    if (user.role === 'client' && (date !== booking.date || timeSlot !== booking.timeSlot))
+      await requireClientVehicleSlotAvailable(this.bookings, user, {
+        vehicleId: booking.vehicle.id,
+        vehicleName: booking.vehicle.name,
+        date,
+        timeSlot,
+        exceptBookingId: booking.id,
+      });
     const workPlan = booking.workPlan ?? [];
     const firstTime = workPlan[0]?.time;
     const startMinutes = (value: string) => {

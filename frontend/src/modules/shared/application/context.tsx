@@ -159,6 +159,7 @@ export function AppProvider({
   const displayOrQueueToast = useCallback(
     (toast: AppToast) => {
       if (successToastRef.current?.persistent) {
+        if (toast.toastKey && successToastRef.current.toastKey === toast.toastKey) return;
         if (toast.toastKey) {
           pendingToastRef.current = pendingToastRef.current.filter(
             (pending) => pending.toastKey !== toast.toastKey,

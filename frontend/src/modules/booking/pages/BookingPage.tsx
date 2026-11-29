@@ -208,6 +208,7 @@ export function BookingPage() {
                     tiers={tiers}
                     transition={vehicleTransition}
                     onVehicleTransition={startVehicleTransition}
+                    clearTimeSlotError={() => clearFieldError('timeSlot')}
                   />
                 </div>
                 <div className="booking-mobile-step" data-booking-step="2">
@@ -241,6 +242,7 @@ export function BookingPage() {
                       maxTrips={catalogue.settings.maxTrips}
                       laborPlanning={catalogue.settings.movingLaborPlanning}
                       onApplyEstimate={(vehicleId, trips) => {
+                        clearFieldError('timeSlot');
                         setDraft((current) => ({ ...current, vehicleId, estimatedTrips: trips }));
                       }}
                     />

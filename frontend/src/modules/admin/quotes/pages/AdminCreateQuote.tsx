@@ -693,6 +693,7 @@ export function AdminCreateQuote({ publicRequest = false }: { publicRequest?: bo
                       placeholder={uiText['distanceKm']}
                       value={effectiveDistance ?? ''}
                       disabled={!draft.route && !publicRequest}
+                      readOnly={publicRequest}
                       aria-label={uiText['distanceDuTrajetEnKilometres']}
                       onChange={(event) =>
                         setDraft((current) => ({
@@ -703,7 +704,9 @@ export function AdminCreateQuote({ publicRequest = false }: { publicRequest?: bo
                       }
                     />
                     <span>
-                      {uiText['calculeeParLItineraireModifiableTrancheAppliquee']}{' '}
+                      {publicRequest
+                        ? 'Distance calculée automatiquement depuis l’itinéraire.'
+                        : uiText['calculeeParLItineraireModifiableTrancheAppliquee']}{' '}
                       <strong>{draft.route ? tiers[previewTier] : '—'}</strong>
                     </span>
                   </label>
@@ -776,7 +779,7 @@ export function AdminCreateQuote({ publicRequest = false }: { publicRequest?: bo
                       )}
                     </div>
                   )}
-                  {draft.route && previewTier === 3 && (
+                  {!publicRequest && draft.route && previewTier === 3 && (
                     <input
                       className="admin-quote-custom-price"
                       aria-label={uiText['prixParAllerRetourAuDelaDe35Km']}
@@ -924,48 +927,51 @@ export function AdminCreateQuote({ publicRequest = false }: { publicRequest?: bo
                   {(publicRequest || quoteConfig.billingMode !== 'driver-rental') && (
                     <>
                       <div className="admin-quote-service-row">
-                        <strong>{uiText['allersRetours']}</strong>
+                        <strong>
+                          {publicRequest
+                            ? 'Chargements et déchargements estimés'
+                            : uiText['allersRetours']}
+                        </strong>
                         <div className="admin-quote-stepper">
-                          <button
-                            type="button"
-                            aria-label={uiText['retirerUnAllerRetour']}
-                            disabled={quoteConfig.trips <= 1}
-                            onClick={() => {
-                              const trips = Math.max(1, quoteConfig.trips - 1);
-                              enterManualCalculation();
-                              setQuoteConfig((current) => ({
-                                ...current,
-                                trips,
-                              }));
-                              if (publicRequest)
-                                setDraft((current) => ({ ...current, estimatedTrips: trips }));
-                            }}
-                          >
-                            −
-                          </button>
-                          <output>{quoteConfig.trips}</output>
-                          <button
-                            type="button"
-                            aria-label={uiText['ajouterUnAllerRetour']}
-                            disabled={
-                              quoteConfig.trips >= (quoteSettings ?? catalogue.settings).maxTrips
-                            }
-                            onClick={() => {
-                              const trips = Math.min(
-                                (quoteSettings ?? catalogue.settings).maxTrips,
-                                quoteConfig.trips + 1,
-                              );
-                              enterManualCalculation();
-                              setQuoteConfig((current) => ({
-                                ...current,
-                                trips,
-                              }));
-                              if (publicRequest)
-                                setDraft((current) => ({ ...current, estimatedTrips: trips }));
-                            }}
-                          >
-                            +
-                          </button>
+                          {publicRequest ? (
+                            <output aria-label="Nombre estimé de chargements et déchargements">
+                              {displayedTrips}
+                            </output>
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                aria-label={uiText['retirerUnAllerRetour']}
+                                disabled={quoteConfig.trips <= 1}
+                                onClick={() => {
+                                  const trips = Math.max(1, quoteConfig.trips - 1);
+                                  enterManualCalculation();
+                                  setQuoteConfig((current) => ({ ...current, trips }));
+                                }}
+                              >
+                                −
+                              </button>
+                              <output>{quoteConfig.trips}</output>
+                              <button
+                                type="button"
+                                aria-label={uiText['ajouterUnAllerRetour']}
+                                disabled={
+                                  quoteConfig.trips >=
+                                  (quoteSettings ?? catalogue.settings).maxTrips
+                                }
+                                onClick={() => {
+                                  const trips = Math.min(
+                                    (quoteSettings ?? catalogue.settings).maxTrips,
+                                    quoteConfig.trips + 1,
+                                  );
+                                  enterManualCalculation();
+                                  setQuoteConfig((current) => ({ ...current, trips }));
+                                }}
+                              >
+                                +
+                              </button>
+                            </>
+                          )}
                         </div>
                       </div>
                       {extras
@@ -987,33 +993,39 @@ export function AdminCreateQuote({ publicRequest = false }: { publicRequest?: bo
                                     ? 'Montage/démontage armoire'
                                     : 'Montage/démontage lit 2 places'}
                             </strong>
-                            <div className="admin-quote-stepper">
-                              <button
-                                type="button"
-                                aria-label={`Retirer ${label}`}
-                                disabled={
-                                  draft.options[key] === 0 ||
-                                  (key === 'labour' &&
-                                    Boolean(movingEstimate?.volume) &&
-                                    draft.options.labour <= 1)
-                                }
-                                onClick={() => changeQuoteOption(key, -1)}
-                              >
-                                −
-                              </button>
-                              <output>{draft.options[key]}</output>
-                              <button
-                                type="button"
-                                aria-label={`Ajouter ${label}`}
-                                disabled={
-                                  draft.options[key] >=
-                                  (quoteSettings ?? catalogue.settings).maxOptions
-                                }
-                                onClick={() => changeQuoteOption(key, 1)}
-                              >
-                                +
-                              </button>
-                            </div>
+                            {publicRequest ? (
+                              <div className="admin-quote-stepper">
+                                <output aria-label={`${label} estimé`}>{draft.options[key]}</output>
+                              </div>
+                            ) : (
+                              <div className="admin-quote-stepper">
+                                <button
+                                  type="button"
+                                  aria-label={`Retirer ${label}`}
+                                  disabled={
+                                    draft.options[key] === 0 ||
+                                    (key === 'labour' &&
+                                      Boolean(movingEstimate?.volume) &&
+                                      draft.options.labour <= 1)
+                                  }
+                                  onClick={() => changeQuoteOption(key, -1)}
+                                >
+                                  −
+                                </button>
+                                <output>{draft.options[key]}</output>
+                                <button
+                                  type="button"
+                                  aria-label={`Ajouter ${label}`}
+                                  disabled={
+                                    draft.options[key] >=
+                                    (quoteSettings ?? catalogue.settings).maxOptions
+                                  }
+                                  onClick={() => changeQuoteOption(key, 1)}
+                                >
+                                  +
+                                </button>
+                              </div>
+                            )}
                           </div>
                         ))}
                     </>

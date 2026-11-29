@@ -67,6 +67,15 @@ export interface MovingUseCases {
     distanceKmOverride?: number,
     workDate?: string | null,
   ): Promise<Price>;
+  checkClientVehicleSlot(
+    user: User,
+    input: {
+      vehicleId: string;
+      date: string;
+      timeSlot: string;
+      bookingId?: string;
+    },
+  ): Promise<{ available: boolean; message?: string }>;
   create(user: User, input: BookingInput): Promise<Booking>;
   updateClientRequest(
     user: User,

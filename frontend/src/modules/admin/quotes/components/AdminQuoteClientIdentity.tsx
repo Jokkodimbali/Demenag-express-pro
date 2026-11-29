@@ -364,12 +364,13 @@ export function AdminQuoteClientIdentity({
               )}
             </section>
           )}
-          {recognizingClient && (
+          {!publicRequest && recognizingClient && (
             <p className="muted" role="status">
               {uiText['verificationDuClient']}
             </p>
           )}
-          {clientRecognition &&
+          {!publicRequest &&
+            clientRecognition &&
             clientRecognition.phone === normalizedClientPhone(draft.customerPhone) && (
               <p className="client-recognition">
                 {uiText['clientDejaConnu']}

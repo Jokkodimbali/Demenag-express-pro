@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useBookingForm } from '../../../../booking/application/controllers/useBookingForm';
 import { useApp } from '../../../../shared/application/context';
 import { blankDraft } from '../../../../booking/application/booking-draft';
+import { synchronizeClientMovingEstimate } from '../../../../booking/application/services/client-moving-estimate';
 import { useBookingCommands } from '../../../../booking/application/controllers/useBookingCommands';
 import {
   readAdminQuoteDraft,
@@ -181,6 +182,7 @@ export function useAdminCreateQuoteModel(publicRequest: boolean) {
     showSuccessToast,
     showErrorToast,
   } = useApp();
+  const automaticClientRequest = publicRequest && user?.role !== 'admin';
   useEffect(() => {
     if (user?.role !== 'admin') {
       setClientProfiles([]);
@@ -818,29 +820,51 @@ export function useAdminCreateQuoteModel(publicRequest: boolean) {
     !preserveAppliedVehicleEstimate
       ? { ...quoteConfig, trips: movingEstimateTrips }
       : quoteConfig;
-  const effectiveQuoteTrips =
-    savedQuoteSnapshot?.price.trips ?? customOnlyPrice?.trips ?? pricingQuoteConfig.trips;
+  const effectiveQuoteTrips = automaticClientRequest
+    ? movingEstimateTrips || 1
+    : (savedQuoteSnapshot?.price.trips ?? customOnlyPrice?.trips ?? pricingQuoteConfig.trips);
   function applyVehicleEstimate(vehicleId: string, trips: number) {
     const vehicle = catalogue?.vehicles.find((candidate) => candidate.id === vehicleId);
     if (!vehicle || !Number.isInteger(trips) || trips < 1) {
       showErrorToast('Cette estimation de véhicule ne peut pas être appliquée.');
       return;
     }
-    setQuoteEditedSinceSaved(true);
-    setQuoteEditScope('other');
-    persistAdminQuoteDraftOnExit.current = true;
-    appliedVehicleEstimate.current =
-      quoteConfig.calcMode === 'manual'
-        ? null
-        : { vehicleId, inventoryKey: inventoryEstimateKey, trips };
+    if (!automaticClientRequest) {
+      setQuoteEditedSinceSaved(true);
+      setQuoteEditScope('other');
+      persistAdminQuoteDraftOnExit.current = true;
+      appliedVehicleEstimate.current =
+        quoteConfig.calcMode === 'manual'
+          ? null
+          : { vehicleId, inventoryKey: inventoryEstimateKey, trips };
+    }
     setDraft((current) => ({ ...current, vehicleId, estimatedTrips: trips }));
     setQuoteConfig((current) => ({ ...current, trips }));
-    showSuccessToast(
-      `${vehicle.shortName || vehicle.name} sélectionné : ${trips} aller${trips > 1 ? 's' : ''}-retour${trips > 1 ? 's' : ''} appliqué${trips > 1 ? 's' : ''} au devis.`,
-    );
+    if (!automaticClientRequest)
+      showSuccessToast(
+        `${vehicle.shortName || vehicle.name} sélectionné : ${trips} aller${trips > 1 ? 's' : ''}-retour${trips > 1 ? 's' : ''} appliqué${trips > 1 ? 's' : ''} au devis.`,
+      );
   }
   useEffect(() => {
     if (!quoteConfigurationReady) return;
+    if (automaticClientRequest) {
+      const hasMovingEstimate = movingEstimateVolume > 0 && movingEstimateTrips > 0;
+      const trips = hasMovingEstimate ? movingEstimateTrips : 1;
+      setDraft((current) =>
+        synchronizeClientMovingEstimate(current, {
+          volume: movingEstimateVolume,
+          trips: movingEstimateTrips,
+          crew: movingEstimateCrew,
+        }),
+      );
+      setQuoteConfig((current) =>
+        current.calcMode === 'auto' && current.trips === trips
+          ? current
+          : { ...current, calcMode: 'auto', trips },
+      );
+      appliedVehicleEstimate.current = null;
+      return;
+    }
     const estimatedLabour = automaticEstimateUpdates.labour;
     const estimatedTrips = automaticEstimateUpdates.trips;
     if (estimatedLabour !== null)
@@ -858,6 +882,10 @@ export function useAdminCreateQuoteModel(publicRequest: boolean) {
   }, [
     automaticEstimateUpdates.labour,
     automaticEstimateUpdates.trips,
+    automaticClientRequest,
+    movingEstimateCrew,
+    movingEstimateTrips,
+    movingEstimateVolume,
     quoteConfig.trips,
     inventoryEstimateKey,
     selectedVehicleId,
@@ -867,6 +895,7 @@ export function useAdminCreateQuoteModel(publicRequest: boolean) {
     preserveAppliedVehicleEstimate,
     quoteConfigurationReady,
     setDraft,
+    setQuoteConfig,
   ]);
   const configuredQuestions = catalogue?.settings.questionnaire;
   const questionnaire = configuredQuestions?.length ? configuredQuestions : defaultClientQuestions;

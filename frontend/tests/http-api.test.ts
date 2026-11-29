@@ -142,3 +142,54 @@ test('Le brouillon de devis administrateur est lu, enregistré et supprimé par 
     globalThis.fetch = originalFetch;
   }
 });
+
+test('la vérification client de disponibilité interroge l’API automatiquement avec les choix courants', async () => {
+  const originalFetch = globalThis.fetch;
+  let sentRequest: { url: string; method?: string; body?: unknown; signal?: AbortSignal } | null =
+    null;
+  globalThis.fetch = async (input, init) => {
+    sentRequest = {
+      url: String(input),
+      method: init?.method,
+      body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
+      signal: init?.signal ?? undefined,
+    };
+    return new Response(
+      JSON.stringify({
+        available: false,
+        message: 'Le véhicule est déjà réservé sur cette heure.',
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    );
+  };
+  try {
+    const api = createHttpApi('/api');
+    const controller = new AbortController();
+    const availability = await api.checkClientVehicleSlotAvailability(
+      {
+        vehicleId: 'vehicle-1',
+        date: '2026-11-29',
+        timeSlot: '08:00',
+        bookingId: '123e4567-e89b-42d3-a456-426614174000',
+      },
+      controller.signal,
+    );
+    assert.deepEqual(availability, {
+      available: false,
+      message: 'Le véhicule est déjà réservé sur cette heure.',
+    });
+    assert.deepEqual(sentRequest, {
+      url: '/api/bookings/availability',
+      method: 'POST',
+      body: {
+        vehicleId: 'vehicle-1',
+        date: '2026-11-29',
+        timeSlot: '08:00',
+        bookingId: '123e4567-e89b-42d3-a456-426614174000',
+      },
+      signal: controller.signal,
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

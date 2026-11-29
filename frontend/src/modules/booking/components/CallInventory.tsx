@@ -844,7 +844,7 @@ export function CallInventory({
               ),
             )}
           </div>
-          {audience === 'admin' || referenceMode ? (
+          {audience === 'admin' ? (
             <div className="inventory-note-preview">
               {referenceInventoryNote(inventory, draft.fromAddress, draft.toAddress)}
               {currentEstimate?.volume
@@ -879,9 +879,10 @@ export function CallInventory({
               heatRest={heatRest}
               onHeatChange={onHeatChange}
               volumeDetail={volumeDetail}
-              inventoryChecks={inventoryChecks}
+              inventoryChecks={audience === 'admin' ? inventoryChecks : []}
               labourPriceEditor={labourPriceEditor}
               estimateInventory={estimateInventory}
+              audience={audience}
             />
           )}
           <div className="inventory-footer">

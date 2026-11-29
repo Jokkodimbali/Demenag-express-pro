@@ -1,9 +1,14 @@
+import { useEffect, useMemo, useRef } from 'react';
 import type { Driver } from '../../../shared/domain/model';
 import { uiText } from '../../../shared/content/reference-ui-text';
 import type { useAdminFleetPageModel } from '../application/controllers/useAdminFleetPageModel';
 import { normalizePhoneNumber } from '../../../shared/domain/phone-number';
+import { useApp } from '../../../shared/application/context';
+import { sameAppointmentHour } from '../../../../../../shared/appointment-time.js';
 type Model = ReturnType<typeof useAdminFleetPageModel>;
 export function FleetPlanningPanel({ model }: { model: Model }) {
+  const { showErrorToast, clearErrorToast } = useApp();
+  const shownVehicleConflicts = useRef(new Set<string>());
   const {
     businessWhatsAppPhone,
     businessWhatsAppCountry,
@@ -45,15 +50,53 @@ export function FleetPlanningPanel({ model }: { model: Model }) {
     moveDay,
     shortDate,
     shortTimestamp,
-    slotKey,
     formatMinutes,
     jobSpan,
-    overlaps,
     teamOf,
     teamIds,
     needsOf,
     defaultMissionMessage,
   } = model;
+  const vehicleConflictAlerts = useMemo(() => {
+    const groups = new Map<
+      string,
+      { vehicleName: string; date: string; hour: string; references: string[] }
+    >();
+    for (const booking of bookings) {
+      if (!booking.date || booking.status === 'cancelled') continue;
+      const hour = /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(booking.timeSlot)
+        ? booking.timeSlot.slice(0, 2)
+        : booking.timeSlot;
+      const key = `admin-vehicle-conflict:${booking.vehicle.id}:${booking.date}:${hour}`;
+      const group = groups.get(key) ?? {
+        vehicleName: booking.vehicle.name,
+        date: booking.date,
+        hour,
+        references: [],
+      };
+      group.references.push(booking.reference);
+      groups.set(key, group);
+    }
+    return [...groups.entries()]
+      .filter(([, group]) => group.references.length > 1)
+      .map(([key, group]) => ({
+        key,
+        message: `Conflit de véhicule : ${group.vehicleName} est réservé le ${group.date} sur la tranche de ${group.hour} h (${group.references.join(', ')}). Vérifiez le planning avant d’affecter l’équipe.`,
+      }));
+  }, [bookings]);
+  useEffect(() => {
+    const currentKeys = new Set(vehicleConflictAlerts.map(({ key }) => key));
+    for (const alert of vehicleConflictAlerts) {
+      if (shownVehicleConflicts.current.has(alert.key)) continue;
+      shownVehicleConflicts.current.add(alert.key);
+      showErrorToast(alert.message, { persistent: true, toastKey: alert.key });
+    }
+    for (const key of shownVehicleConflicts.current) {
+      if (currentKeys.has(key)) continue;
+      clearErrorToast(key);
+      shownVehicleConflicts.current.delete(key);
+    }
+  }, [clearErrorToast, showErrorToast, vehicleConflictAlerts]);
   return (
     <section className="teams-panel teams-planning">
       <div className="teams-panel-heading teams-planning-heading">
@@ -166,11 +209,11 @@ export function FleetPlanningPanel({ model }: { model: Model }) {
           (item) =>
             item.id !== booking.id &&
             item.vehicle.id === booking.vehicle.id &&
-            overlaps(slotKey(item.timeSlot), slotKey(booking.timeSlot)),
+            sameAppointmentHour(item.timeSlot, booking.timeSlot),
         );
         if (vehicleConflicts.length)
           warningSet.add(
-            `Le ${booking.vehicle.name} est aussi prévu sur ${vehicleConflicts.map((item) => item.reference).join(', ')} au même créneau.`,
+            `Conflit de véhicule : ${booking.vehicle.name} est aussi réservé le ${booking.date} à ${vehicleConflicts.map((item) => item.timeSlot).join(', ')} (${vehicleConflicts.map((item) => item.reference).join(', ')}). Vérifiez le planning avant d’affecter l’équipe.`,
           );
         for (const member of members) {
           const busy = busyBooking(member.id, booking);
@@ -235,7 +278,7 @@ export function FleetPlanningPanel({ model }: { model: Model }) {
               </div>
             </div>
             {!!warningSet.size && (
-              <ul className="teams-warnings">
+              <ul className="teams-warnings" role="alert">
                 {[...warningSet].map((warning) => (
                   <li key={warning}>{warning}</li>
                 ))}

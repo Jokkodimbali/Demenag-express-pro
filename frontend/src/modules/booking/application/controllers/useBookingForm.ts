@@ -28,6 +28,8 @@ import {
   changeOptionCount,
   clientBookingHistory,
   composeBookingNotes,
+  findVehicleBookingConflict,
+  isVehicleBookingConflictMessage,
   normalizedBookingRecognitionPhone,
   adjustBookingDraftToCatalogue,
   repriceTollLines,
@@ -41,6 +43,9 @@ import {
   bookingEditStatusError,
   preserveExistingAdminQuoteDate,
 } from '../services/booking-edit-policy';
+
+const clientVehicleConflictToastKey = 'client-vehicle-booking-conflict';
+
 export function useBookingForm({
   mode = 'booking',
   quoteConfig,
@@ -65,8 +70,18 @@ export function useBookingForm({
   getProvidedCrew?: () => number;
   buildAdministrativeQuoteSubmission?: AdministrativeQuoteSubmissionBuilder;
 } = {}) {
-  const { catalogue, tollPoints, loading, error, reload, api, user, authLoading, showErrorToast } =
-    useApp();
+  const {
+    catalogue,
+    tollPoints,
+    loading,
+    error,
+    reload,
+    api,
+    user,
+    authLoading,
+    showErrorToast,
+    clearErrorToast,
+  } = useApp();
   const { draft, setDraft } = useBookingDraft();
   const navigate = useNavigate();
   const location = useLocation();
@@ -94,6 +109,7 @@ export function useBookingForm({
     [recognizingClient, setRecognizingClient] = useState(false);
   const submitLock = useRef(false);
   const bookingLookup = useRef<Promise<Booking[]> | null>(null);
+  const vehicleConflictToastKeyRef = useRef<string | null>(null);
   const lookupPhone = useRef('');
   const autofilledName = useRef<{ phone: string; name: string } | null>(null);
   const adminQuoteInitialized = useRef(false);
@@ -284,6 +300,51 @@ export function useBookingForm({
     );
   }, [catalogue, editingBooking, mode, setDraft]);
   useEffect(() => {
+    if (administrativeQuote || user?.role !== 'client') return;
+    clearErrorToast(clientVehicleConflictToastKey);
+    if (!draft.vehicleId || !draft.date || !draft.timeSlot) return;
+
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => {
+      void api
+        .checkClientVehicleSlotAvailability(
+          {
+            vehicleId: draft.vehicleId,
+            date: draft.date,
+            timeSlot: draft.timeSlot,
+            ...(editingBooking ? { bookingId: editingBooking.id } : {}),
+          },
+          controller.signal,
+        )
+        .then((availability) => {
+          if (controller.signal.aborted || availability.available) return;
+          showErrorToast(
+            availability.message ??
+              'Ce véhicule est déjà réservé sur cette heure. Choisissez un autre véhicule ou un autre horaire.',
+            { persistent: true, toastKey: clientVehicleConflictToastKey },
+          );
+        })
+        .catch(() => {
+          // Le contrôle serveur à l’enregistrement reste la sécurité finale.
+        });
+    }, 300);
+
+    return () => {
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [
+    administrativeQuote,
+    api,
+    clearErrorToast,
+    draft.date,
+    draft.timeSlot,
+    draft.vehicleId,
+    editingBooking,
+    showErrorToast,
+    user?.role,
+  ]);
+  useEffect(() => {
     const phone = normalizedBookingRecognitionPhone(draft.customerPhone);
     lookupPhone.current = phone;
     setClientRecognition((current) => (current?.phone === phone ? current : null));
@@ -347,6 +408,7 @@ export function useBookingForm({
     return errors;
   }
   function clearFieldError(field: BookingField) {
+    if (field === 'date' || field === 'timeSlot') clearErrorToast(clientVehicleConflictToastKey);
     setFieldErrors((current) => {
       if (!current[field]) return current;
       const next = { ...current };
@@ -454,6 +516,54 @@ export function useBookingForm({
         workPlan,
         inventorySnapshot,
       });
+      const conflictHour = /^\d{2}:[0-5]\d$/.test(input.timeSlot)
+        ? input.timeSlot.slice(0, 2)
+        : input.timeSlot;
+      const vehicleConflictToastKey = `admin-vehicle-conflict:${input.vehicleId}:${input.date ?? ''}:${conflictHour}`;
+      const shouldCheckVehicleConflict =
+        administrativeQuote &&
+        user?.role === 'admin' &&
+        (!editingBooking ||
+          input.date !== editingBooking.date ||
+          input.timeSlot !== editingBooking.timeSlot ||
+          input.vehicleId !== editingBooking.vehicle.id);
+      let vehicleConflictChecked = false;
+      let vehicleConflict: Booking | null = null;
+      if (shouldCheckVehicleConflict) {
+        try {
+          vehicleConflict = findVehicleBookingConflict(await api.bookings(), {
+            vehicleId: input.vehicleId,
+            date: input.date,
+            timeSlot: input.timeSlot,
+            exceptBookingId: editingBooking?.id,
+          });
+          vehicleConflictChecked = true;
+        } catch {
+          // Une indisponibilité de cette vérification ne bloque pas la réservation admin.
+        }
+      }
+      const showVehicleConflictAlert = () => {
+        if (!vehicleConflictChecked) return;
+        if (!vehicleConflict) {
+          if (vehicleConflictToastKeyRef.current)
+            clearErrorToast(vehicleConflictToastKeyRef.current);
+          vehicleConflictToastKeyRef.current = null;
+          return;
+        }
+        if (
+          vehicleConflictToastKeyRef.current &&
+          vehicleConflictToastKeyRef.current !== vehicleConflictToastKey
+        )
+          clearErrorToast(vehicleConflictToastKeyRef.current);
+        const dateLabel = input.date
+          ? `${input.date.slice(8, 10)}/${input.date.slice(5, 7)}/${input.date.slice(0, 4)}`
+          : '';
+        showErrorToast(
+          `Conflit de véhicule : ${vehicleConflict.vehicle.name} est déjà réservé le ${dateLabel} à ${vehicleConflict.timeSlot} (${vehicleConflict.reference}). La réservation a été enregistrée ; vérifiez le planning.`,
+          { persistent: true, toastKey: vehicleConflictToastKey },
+        );
+        vehicleConflictToastKeyRef.current = vehicleConflictToastKey;
+      };
       if (isQuoteStageCommit && editingBooking) {
         if (!buildAdministrativeQuoteSubmission)
           throw new Error('Le service de mise à jour du devis administratif est indisponible.');
@@ -491,6 +601,7 @@ export function useBookingForm({
                   input,
                   stageQuoteInput,
                 );
+        showVehicleConflictAlert();
         onAdministrativeBookingCreated?.();
         bookingLookup.current = null;
         setEditingBooking(updated);
@@ -505,6 +616,7 @@ export function useBookingForm({
             : await api.updateAdminBooking(editingBooking.id, input, editingBooking.version)
           : await api.updateClientBooking(editingBooking.id, input, editingBooking.version)
         : await api.createBooking(input);
+      if (administrativeQuote) showVehicleConflictAlert();
       if (administrativeQuote) onAdministrativeBookingCreated?.();
       bookingLookup.current = null;
       if (editingBooking && !administrativeQuote) {
@@ -568,7 +680,14 @@ export function useBookingForm({
       document.getElementById('reserver')?.scrollIntoView({ behavior: 'smooth' });
     } catch (e) {
       const message = errorMessage(e);
-      showErrorToast(message);
+      if (!administrativeQuote && isVehicleBookingConflictMessage(message)) {
+        showErrorToast(message, {
+          persistent: true,
+          toastKey: clientVehicleConflictToastKey,
+        });
+      } else {
+        showErrorToast(message);
+      }
       if (administrativeQuote) {
         setSubmitError(message);
       } else {

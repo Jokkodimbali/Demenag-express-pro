@@ -97,7 +97,8 @@ export function useCallInventory({
       .catch(() => undefined);
   }, [audience, bookings, open]);
   const update = (next: Inventory) => {
-    const limitError = assemblyLimitError(next, inventory, draft.options, maxOptions);
+    const nextInventory = audience === 'client' ? { ...next, crew: 0 } : next;
+    const limitError = assemblyLimitError(nextInventory, inventory, draft.options, maxOptions);
     if (limitError) {
       setInventoryError(limitError);
       return;
@@ -105,7 +106,7 @@ export function useCallInventory({
     setInventoryError('');
     const vehicle = vehicles.find((item) => item.id === selectedVehicleId);
     const estimate = estimateCallInventory({
-      inventory: next,
+      inventory: nextInventory,
       vehicle,
       route: draft.route,
       startTime: draft.timeSlot,
@@ -123,12 +124,12 @@ export function useCallInventory({
     setDraft((current) => {
       const options = reconcileAssemblyOptions(
         current.options,
-        next,
+        nextInventory,
         current.inventory,
         maxOptions,
         estimate && estimate.volume > 0 ? estimate.crew : undefined,
       );
-      return { ...current, inventory: next, options };
+      return { ...current, inventory: nextInventory, options };
     });
     if (estimate?.trips) onApplyEstimate(selectedVehicleId, estimate.trips);
   };

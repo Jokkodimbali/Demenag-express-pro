@@ -12,6 +12,7 @@ import type { Draft } from '../booking-draft';
 import { normalizedClientPhone } from '../../../shared/domain/client-identity';
 import { normalizePhoneNumber } from '../../../shared/domain/phone-number';
 import { tollPrice } from '../../../moving/domain/tolls/toll-prices';
+import { sameAppointmentHour } from '../../../../../../shared/appointment-time.js';
 import type { TollExtraLine } from '../../../moving/domain/tolls/toll-selection';
 import {
   bookingDateError,
@@ -128,13 +129,17 @@ export function validateBookingForm(input: {
   return errors;
 }
 
+export function isVehicleBookingConflictMessage(message: string) {
+  return /véhicule .*déjà réservé.*tranche/i.test(message);
+}
+
 export function bookingFieldErrorsFromApiMessage(message: string): BookingFieldErrors | undefined {
   const phone = /numéro valide avec son indicatif international/i.test(message);
   const date = /date invalide|date à venir|au maximum .* jours/i.test(message);
   const time =
     /créneau invalide|créneau n’est plus disponible|préavis|heure qui n’est pas déjà passée/i.test(
       message,
-    );
+    ) || isVehicleBookingConflictMessage(message);
   const field: BookingField | undefined = phone
     ? 'customerPhone'
     : date
@@ -157,6 +162,28 @@ export function clientBookingHistory(bookings: readonly Booking[], phone: string
   return latest
     ? { phone: normalizedPhone, name: latest.customerName, bookingCount: matches.length }
     : null;
+}
+
+export function findVehicleBookingConflict(
+  bookings: readonly Booking[],
+  input: {
+    vehicleId: string;
+    date: string | null;
+    timeSlot: string;
+    exceptBookingId?: string;
+  },
+) {
+  if (!input.date) return null;
+  return (
+    bookings.find(
+      (booking) =>
+        booking.id !== input.exceptBookingId &&
+        booking.status !== 'cancelled' &&
+        booking.vehicle.id === input.vehicleId &&
+        booking.date === input.date &&
+        sameAppointmentHour(booking.timeSlot, input.timeSlot),
+    ) ?? null
+  );
 }
 
 export function normalizedBookingRecognitionPhone(phone: string) {

@@ -302,6 +302,12 @@ export const bookingSchema = estimateSchema
     path: ['timeSlot'],
     message: messages.creneauInvalide,
   });
+export const vehicleSlotAvailabilitySchema = z.object({
+  vehicleId: z.string().trim().min(1).max(80),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  timeSlot: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
+  bookingId: z.uuid().optional(),
+});
 export const workPlanReviewSchema = z.object({
   status: z.enum(['pending', 'respected', 'late', 'not_respected']),
   reason: z.string().max(1000),

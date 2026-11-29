@@ -1199,6 +1199,28 @@ test('un client ne peut pas créer ou modifier une réservation sans date', asyn
   );
 });
 
+test('le contrôle automatique de disponibilité signale les conflits horaires au client', async () => {
+  const { service } = harness();
+  const conflict = await service.checkClientVehicleSlot(client, {
+    vehicleId: 'vehicle-1',
+    date: '2026-10-22',
+    timeSlot: '08:45',
+  });
+  assert.deepEqual(conflict, {
+    available: false,
+    message:
+      'Le véhicule Camion test est déjà réservé le 22/10/2026 sur la tranche de 08 h. Choisissez un autre véhicule ou une autre heure.',
+  });
+
+  const ownExistingSlot = await service.checkClientVehicleSlot(client, {
+    vehicleId: 'vehicle-1',
+    date: '2026-10-22',
+    timeSlot: '08:45',
+    bookingId: 'booking-1',
+  });
+  assert.deepEqual(ownExistingSlot, { available: true });
+});
+
 test('driver can access and manage only bookings assigned to their employee profile', async () => {
   const { service } = harness();
   assert.deepEqual(await service.list(driverUser), [await service.get(driverUser, 'booking-1')]);

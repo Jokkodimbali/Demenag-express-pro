@@ -69,6 +69,17 @@ export function AdminCreateQuoteAside({
     editingReservation,
     downloadCurrentQuote,
   } = model;
+  const usesLiveClientEstimate = publicRequest && !editingReservation;
+  const publicPrice = usesLiveClientEstimate ? model.state.price : null;
+  const displayedLines = usesLiveClientEstimate ? (publicPrice?.lines ?? []) : previewLines;
+  const displayedDiscount = usesLiveClientEstimate ? (publicPrice?.discount ?? 0) : previewDiscount;
+  const displayedDiscountLabel = usesLiveClientEstimate
+    ? (publicPrice?.discountLabel ?? '')
+    : previewDiscountLabel;
+  const displayedTotal = usesLiveClientEstimate ? (publicPrice?.total ?? null) : previewTotal;
+  const displayedTrips = publicRequest
+    ? (publicPrice?.trips ?? model.effectiveQuoteTrips)
+    : quoteConfig.trips;
   return (
     <aside className="admin-quote-aside">
       <div className="admin-quote-step-heading" data-step="6">
@@ -127,7 +138,7 @@ export function AdminCreateQuoteAside({
             <span>{uiText['designation']}</span>
             <span>{uiText['montant']}</span>
           </div>
-          {previewLines.map((line, index) => (
+          {displayedLines.map((line, index) => (
             <div className="admin-quote-paper-line" key={`${line.label}-${index}`}>
               <div>
                 <span>{line.label}</span>
@@ -142,26 +153,26 @@ export function AdminCreateQuoteAside({
               <strong>{money(line.total)}</strong>
             </div>
           ))}
-          {!previewLines.length && (
+          {!displayedLines.length && (
             <div className="admin-quote-paper-line">
               <span>{uiText['transportTrajetADefinir']}</span>
               <strong>—</strong>
             </div>
           )}
-          {quoteConfig.discount > 0 && (
+          {displayedDiscount > 0 && (
             <div className="admin-quote-paper-line">
-              <span>{previewDiscountLabel}</span>
-              <strong>− {money(previewDiscount)}</strong>
+              <span>{displayedDiscountLabel}</span>
+              <strong>− {money(displayedDiscount)}</strong>
             </div>
           )}
           <div className="admin-quote-paper-total">
             <strong>{quoteKind === 'final' ? 'TOTAL' : 'TOTAL ESTIMÉ'}</strong>
             <strong>
-              {previewTotal === null
+              {displayedTotal === null
                 ? previewTier === 3
                   ? 'Sur devis'
                   : 'À calculer'
-                : money(previewTotal)}
+                : money(displayedTotal)}
             </strong>
           </div>
         </div>
@@ -224,8 +235,8 @@ export function AdminCreateQuoteAside({
         )}
         <p>
           {quoteKind === 'final'
-            ? `Devis final établi sur la base du nombre réel de chargements et déchargements effectués (${quoteConfig.trips}), au tarif de la tranche de distance appliquée.`
-            : `Devis temporaire, calculé sur ${quoteConfig.trips} ${quoteConfig.trips > 1 ? 'chargements et déchargements estimés' : 'chargement et déchargement estimé'}. Le transport est facturé pour chaque opération complète de chargement et de déchargement. Le devis final, basé sur le nombre réel, sera envoyé par Demenag Express à la fin du déménagement.`}
+            ? `Devis final établi sur la base du nombre réel de chargements et déchargements effectués (${displayedTrips}), au tarif de la tranche de distance appliquée.`
+            : `Devis temporaire, calculé sur ${displayedTrips} ${displayedTrips > 1 ? 'chargements et déchargements estimés' : 'chargement et déchargement estimé'}. Le transport est facturé pour chaque opération complète de chargement et de déchargement. Le devis final, basé sur le nombre réel, sera envoyé par Demenag Express à la fin du déménagement.`}
         </p>
       </div>
       {!publicRequest && (

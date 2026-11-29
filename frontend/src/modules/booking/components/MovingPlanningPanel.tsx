@@ -43,6 +43,7 @@ export function MovingPlanningPanel({
   inventoryChecks = [],
   labourPriceEditor,
   estimateInventory,
+  audience = 'admin',
 }: {
   draft: Draft;
   setDraft: Dispatch<SetStateAction<Draft>>;
@@ -63,6 +64,7 @@ export function MovingPlanningPanel({
   inventoryChecks?: string[];
   labourPriceEditor?: ReactNode;
   estimateInventory?: Inventory;
+  audience?: 'admin' | 'client';
 }) {
   const inventory = estimateInventory ?? draft.inventory;
   const dayLimitMinutes =
@@ -111,6 +113,10 @@ export function MovingPlanningPanel({
         heatRest,
       }),
     }));
+  const visibleComparisons =
+    audience === 'client'
+      ? comparisons.filter(({ vehicle }) => vehicle.id === selectedVehicleId)
+      : comparisons;
   const volume = comparisons[0]?.estimate.volume ?? 0;
   const overHandling = !!current && current.handlingMinutes > laborLimits.maxHandlingHours * 60;
   const needsAlternatives =
@@ -185,7 +191,7 @@ export function MovingPlanningPanel({
           </p>
         ) : (
           <div className="moving-vehicle-estimates">
-            {comparisons.map(({ vehicle, estimate }) => {
+            {visibleComparisons.map(({ vehicle, estimate }) => {
               const selected = vehicle.id === selectedVehicleId;
               const fillPercentage = vehicleFillPercentage(
                 estimate.volume,
@@ -230,16 +236,22 @@ export function MovingPlanningPanel({
                     </span>
                   ))}
                   <span className="moving-vehicle-current">
-                    {selected ? 'Véhicule du devis' : ' '}
+                    {selected
+                      ? audience === 'client'
+                        ? 'Véhicule choisi'
+                        : 'Véhicule du devis'
+                      : ' '}
                   </span>
-                  <button
-                    type="button"
-                    className={`moving-vehicle-apply${selected && estimate.trips === trips ? ' applied' : ''}`}
-                    disabled={!estimate.trips || estimate.trips > maxTrips}
-                    onClick={() => onApply(vehicle.id, estimate.trips)}
-                  >
-                    {selected && estimate.trips === trips ? '✓ Appliqué' : 'Appliquer'}
-                  </button>
+                  {audience === 'admin' && (
+                    <button
+                      type="button"
+                      className={`moving-vehicle-apply${selected && estimate.trips === trips ? ' applied' : ''}`}
+                      disabled={!estimate.trips || estimate.trips > maxTrips}
+                      onClick={() => onApply(vehicle.id, estimate.trips)}
+                    >
+                      {selected && estimate.trips === trips ? '✓ Appliqué' : 'Appliquer'}
+                    </button>
+                  )}
                 </article>
               );
             })}
@@ -247,7 +259,7 @@ export function MovingPlanningPanel({
         )}
       </div>
 
-      {current && volume > 0 && (
+      {audience === 'admin' && current && volume > 0 && (
         <div className="moving-labor-card">
           <header className="moving-labor-heading">
             <h3>{uiText['mainDŒUVREETDUREE']}</h3>
@@ -439,7 +451,8 @@ export function MovingPlanningPanel({
               </span>
             )}
           </div>
-          {needsAlternatives &&
+          {audience === 'admin' &&
+            needsAlternatives &&
             (alternatives.length > 0 || current.totalMinutes > dayLimitMinutes) && (
               <div className="moving-alternatives">
                 <strong>

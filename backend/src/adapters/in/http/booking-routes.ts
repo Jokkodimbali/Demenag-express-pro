@@ -15,6 +15,7 @@ import {
   quoteSchema,
   statusSchema,
   tripPhotosSchema,
+  vehicleSlotAvailabilitySchema,
   workPlanReviewSchema,
 } from './schemas.js';
 import { apiRoutes } from './routes.js';
@@ -71,6 +72,10 @@ export function registerBookingRoutes(
   app.get(apiRoutes.bookings, authenticate, async (_req, res) =>
     res.json(await deps.moving.list(getActor(res))),
   );
+  app.post(`${apiRoutes.bookings}/availability`, authenticate, async (req, res) => {
+    const input = vehicleSlotAvailabilitySchema.parse(req.body);
+    res.json(await deps.moving.checkClientVehicleSlot(getActor(res), input));
+  });
   app.post(apiRoutes.bookings, authenticate, async (req, res) => {
     const booking = await deps.moving.create(getActor(res), bookingSchema.parse(req.body));
     await notify(
