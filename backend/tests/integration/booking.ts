@@ -56,7 +56,7 @@ export async function createAndAuthorizeBooking(context: IntegrationContext, rou
   assert.deepEqual(
     storedProvisionalQuote.lignes.map((line) => [
       line.libelle,
-      line.quantite,
+      line.quantite.toNumber(),
       line.prixUnitaire,
       line.montant,
     ]),
