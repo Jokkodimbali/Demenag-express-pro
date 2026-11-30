@@ -113,7 +113,12 @@ export async function verifyProvisionalQuoteCreation(
     'Les lignes persistées doivent correspondre au montant avant remise.',
   );
   assert.deepEqual(
-    savedQuote.lignes.map((line) => [line.libelle, line.quantite, line.prixUnitaire, line.montant]),
+    savedQuote.lignes.map((line) => [
+      line.libelle,
+      line.quantite.toNumber(),
+      line.prixUnitaire,
+      line.montant,
+    ]),
     quote.price.lines.map((line) => [line.label, line.quantity, line.unitPrice, line.total]),
     'Les lignes du devis doivent être persistées à l’identique du calcul affiché.',
   );
@@ -569,11 +574,7 @@ export async function verifyArchivedFinalRevenue(
       assert.equal(row.montant, amount);
       assert.equal(
         row.sourceQuoteQuantity,
-        kind === 'movers'
-          ? quoteCosts.movers
-          : kind === 'assembly'
-            ? quoteCosts.carpenters
-            : undefined,
+        kind === 'movers' ? quoteCosts.movers : kind === 'assembly' ? quoteCosts.carpenters : null,
       );
     } else {
       assert.equal(row, undefined, `Aucune charge ${category} n’est créée pour un coût nul.`);

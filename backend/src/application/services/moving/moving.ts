@@ -82,7 +82,7 @@ async function hasClientVehicleSlotConflict(
 function clientVehicleSlotConflictMessage(vehicleName: string, date: string, timeSlot: string) {
   const dateLabel = `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}`;
   const hourLabel = timeSlot.slice(0, 2);
-  return `Le véhicule ${vehicleName} est déjà réservé le ${dateLabel} sur la tranche de ${hourLabel} h. Choisissez un autre véhicule ou une autre heure.`;
+  return `Le véhicule ${vehicleName} est déjà réservé le ${dateLabel} sur la tranche de ${hourLabel} h. Vous pouvez envoyer votre demande ; l’équipe vérifiera la disponibilité et vous confirmera le rendez-vous.`;
 }
 
 async function requireClientVehicleSlotAvailable(
@@ -188,6 +188,8 @@ export class MovingService implements MovingUseCases {
       user.role === 'client' || user.role === 'admin',
       'La création d’une réservation est réservée au client et à l’administration.',
     );
+    const existingRequest = await this.bookings.findByRequestId?.(user.id, input.requestId);
+    if (existingRequest) return existingRequest;
     const { route, vehicle, estimate, settings, vehiclePrices } = await movingPriceInput(
       this.catalogue,
       this.routeTickets,
@@ -214,12 +216,6 @@ export class MovingService implements MovingUseCases {
           'Ce créneau n’est plus disponible. Choisissez un autre horaire.',
         );
     }
-    await requireClientVehicleSlotAvailable(this.bookings, user, {
-      vehicleId: input.vehicleId,
-      vehicleName: vehicle.name,
-      date: input.date,
-      timeSlot: input.timeSlot,
-    });
     const id = this.ids.next();
     const pricingSnapshot = await this.capturePricingSnapshot(vehiclePrices);
     const provisionalQuote =

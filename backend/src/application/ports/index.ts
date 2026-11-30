@@ -114,6 +114,7 @@ export interface ClaudeConfigurationRepository {
 export interface BookingRepository {
   list(userId?: string, vehicleId?: string, includeTripPhotos?: boolean): Promise<Booking[]>;
   find(id: string): Promise<Booking | null>;
+  findByRequestId?(userId: string, requestId: string): Promise<Booking | null>;
   create(booking: Booking, requestId: string): Promise<Booking>;
   update(booking: Booking, expectedVersion: number): Promise<Booking>;
   startTrip(bookingId: string, photos: string[]): Promise<void>;

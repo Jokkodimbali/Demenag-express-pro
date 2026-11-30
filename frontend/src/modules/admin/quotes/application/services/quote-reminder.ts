@@ -75,6 +75,7 @@ export function quoteReminder({
   return {
     canSendQuoteWhatsApp,
     reminderDays,
+    reminderWhen,
     reminderCanSend,
     reminderDisabledReason,
     reminderDateLabel,

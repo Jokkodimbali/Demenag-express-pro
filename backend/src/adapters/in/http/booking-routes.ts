@@ -77,15 +77,29 @@ export function registerBookingRoutes(
     res.json(await deps.moving.checkClientVehicleSlot(getActor(res), input));
   });
   app.post(apiRoutes.bookings, authenticate, async (req, res) => {
-    const booking = await deps.moving.create(getActor(res), bookingSchema.parse(req.body));
+    const actor = getActor(res);
+    const input = bookingSchema.parse(req.body);
+    const booking = await deps.moving.create(actor, input);
+    const vehicleAvailability =
+      actor.role === 'client' && booking.date
+        ? await deps.moving.checkClientVehicleSlot(actor, {
+            vehicleId: booking.vehicle.id,
+            date: booking.date,
+            timeSlot: booking.timeSlot,
+            bookingId: booking.id,
+          })
+        : { available: true as const };
+    const hasVehicleConflict = !vehicleAvailability.available;
     await notify(
-      'Nouvelle réservation à confirmer',
-      messages.notificationNouvelleReservation(
-        booking.reference,
-        booking.customerName,
-        booking.date,
-        booking.timeSlot,
-      ),
+      hasVehicleConflict ? 'Conflit de véhicule à vérifier' : 'Nouvelle réservation à confirmer',
+      hasVehicleConflict
+        ? `La réservation ${booking.reference} de ${booking.customerName} a été enregistrée pour le ${booking.date} à ${booking.timeSlot}, mais le véhicule ${booking.vehicle.name} est déjà réservé sur ce créneau. Vérifiez le planning avant de confirmer.`
+        : messages.notificationNouvelleReservation(
+            booking.reference,
+            booking.customerName,
+            booking.date,
+            booking.timeSlot,
+          ),
       { roles: ['admin'] },
       booking.id,
     );

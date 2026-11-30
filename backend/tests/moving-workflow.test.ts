@@ -41,6 +41,7 @@ const driver: Driver = {
 function harness() {
   let catalogueVehiclePrices: [number, number, number] = [10000, 20000, 30000];
   let catalogueTollPoints: TollPoint[] = [];
+  let requestReplay: { userId: string; requestId: string; booking: Booking } | null = null;
   let booking: Booking = {
     id: 'booking-1',
     reference: 'DEM-2026-BOOKING1',
@@ -89,6 +90,10 @@ function harness() {
   const bookings = {
     list: async () => [booking],
     find: async (id: string) => (id === booking.id ? booking : null),
+    findByRequestId: async (userId: string, requestId: string) =>
+      requestReplay?.userId === userId && requestReplay.requestId === requestId
+        ? requestReplay.booking
+        : null,
     update: async (next: Booking, expectedVersion: number) => {
       assert.equal(booking.version, expectedVersion);
       booking = { ...next, version: expectedVersion + 1 };
@@ -192,6 +197,9 @@ function harness() {
   return {
     service,
     getBooking: () => booking,
+    setRequestReplay: (userId: string, requestId: string, existing: Booking) => {
+      requestReplay = { userId, requestId, booking: existing };
+    },
     setInventorySnapshot: (inventorySnapshot: BookingInventorySnapshot) => {
       booking = { ...booking, inventorySnapshot };
     },
@@ -1199,6 +1207,29 @@ test('un client ne peut pas créer ou modifier une réservation sans date', asyn
   );
 });
 
+test('la répétition d’une requête déjà créée retourne la réservation au lieu de signaler un conflit', async () => {
+  const { service, getBooking, setRequestReplay } = harness();
+  const requestId = '123e4567-e89b-42d3-a456-426614174000';
+  const existing = getBooking();
+  setRequestReplay(client.id, requestId, existing);
+
+  const replay = await service.create(client, {
+    vehicleId: existing.vehicle.id,
+    routeId: 'route-replay',
+    customerName: existing.customerName,
+    customerPhone: existing.phone,
+    fromAddress: existing.fromAddress,
+    toAddress: existing.toAddress,
+    date: existing.date,
+    timeSlot: existing.timeSlot,
+    options: existing.options,
+    notes: existing.notes,
+    requestId,
+  });
+
+  assert.equal(replay.id, existing.id);
+});
+
 test('le contrôle automatique de disponibilité signale les conflits horaires au client', async () => {
   const { service } = harness();
   const conflict = await service.checkClientVehicleSlot(client, {
@@ -1209,7 +1240,7 @@ test('le contrôle automatique de disponibilité signale les conflits horaires a
   assert.deepEqual(conflict, {
     available: false,
     message:
-      'Le véhicule Camion test est déjà réservé le 22/10/2026 sur la tranche de 08 h. Choisissez un autre véhicule ou une autre heure.',
+      'Le véhicule Camion test est déjà réservé le 22/10/2026 sur la tranche de 08 h. Vous pouvez envoyer votre demande ; l’équipe vérifiera la disponibilité et vous confirmera le rendez-vous.',
   });
 
   const ownExistingSlot = await service.checkClientVehicleSlot(client, {

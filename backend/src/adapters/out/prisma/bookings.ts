@@ -318,6 +318,18 @@ export class PrismaBookings implements BookingRepository {
       conflict(error);
     }
   }
+  async findByRequestId(userId: string, requestId: string): Promise<Booking | null> {
+    const row = await this.db.reservation.findUnique({
+      where: {
+        utilisateurId_identifiantDemande: {
+          utilisateurId: userId,
+          identifiantDemande: requestId,
+        },
+      },
+      select: { donnees: true },
+    });
+    return row ? (row.donnees as unknown as Booking) : null;
+  }
   async update(booking: Booking, expectedVersion: number) {
     const next = { ...booking, version: expectedVersion + 1 };
     try {

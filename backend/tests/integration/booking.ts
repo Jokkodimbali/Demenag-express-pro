@@ -78,7 +78,17 @@ export async function createAndAuthorizeBooking(context: IntegrationContext, rou
     .post('/api/bookings')
     .set(integrationHeader)
     .send({ ...input, requestId: crypto.randomUUID() });
-  assert.equal(collision.status, 201);
+  assert.equal(collision.status, 201, JSON.stringify(collision.body));
+  const conflictNotifications = await admin.get('/api/notifications');
+  assert.ok(
+    conflictNotifications.body.items.some(
+      (notification: { bookingId?: string; title?: string; message?: string }) =>
+        notification.bookingId === collision.body.id &&
+        notification.title === 'Conflit de véhicule à vérifier' &&
+        notification.message?.includes('déjà réservé'),
+    ),
+    'L’administration doit recevoir une notification persistante du conflit de véhicule.',
+  );
   const assigned = await admin
     .patch('/api/bookings/' + bookingId + '/driver')
     .set(integrationHeader)
