@@ -20,6 +20,7 @@ import {
   type ClientSuggestionProfile,
 } from '../application/services/client-suggestions';
 import { adminQuoteValidationToastKeys } from '../application/services/admin-quote-form-policy';
+import { BookingAvailabilityCalendar } from '../../../booking/components/BookingAvailabilityCalendar';
 
 type ClientRecognition = { phone: string; name: string; bookingCount: number } | null;
 
@@ -30,6 +31,7 @@ export function AdminQuoteClientIdentity({
   onToggle,
   editingReference,
   publicRequest,
+  bookingId,
   administrativeQuote,
   editingReservation,
   clientRecognition,
@@ -44,6 +46,7 @@ export function AdminQuoteClientIdentity({
   onToggle: () => void;
   editingReference?: string;
   publicRequest: boolean;
+  bookingId?: string;
   administrativeQuote: boolean;
   editingReservation: boolean;
   clientRecognition: ClientRecognition;
@@ -58,7 +61,7 @@ export function AdminQuoteClientIdentity({
   } | null;
   onValidationCorrected: (toastKey: string) => void;
 }) {
-  const { showSuccessToast, showErrorToast } = useApp();
+  const { showSuccessToast, showErrorToast, catalogue, user } = useApp();
   const [contactFeedback, setContactFeedback] = useState('');
   const [clientNameFocused, setClientNameFocused] = useState(false);
   const clientNameBlurTimeout = useRef<number | undefined>(undefined);
@@ -67,6 +70,8 @@ export function AdminQuoteClientIdentity({
     clientNameFocused && !matchedProfile
       ? clientNameSuggestions(clientProfiles, draft.customerName, draft.customerPhone)
       : [];
+  const showAvailabilityCalendar =
+    publicRequest && user?.role === 'client' && Boolean(catalogue && draft.vehicleId);
 
   useEffect(
     () => () => {
@@ -140,7 +145,9 @@ export function AdminQuoteClientIdentity({
       </button>
       {expanded && (
         <div id="admin-quote-client-fields">
-          <div className="admin-quote-identity">
+          <div
+            className={`admin-quote-identity${showAvailabilityCalendar ? ' has-availability-calendar' : ''}`}
+          >
             <div className="admin-quote-client-name">
               <input
                 maxLength={100}
@@ -201,7 +208,7 @@ export function AdminQuoteClientIdentity({
                 </div>
               )}
             </div>
-            <div>
+            <div className="admin-quote-client-phone">
               <input
                 type="tel"
                 inputMode="tel"
@@ -260,70 +267,96 @@ export function AdminQuoteClientIdentity({
                 </div>
               </div>
             )}
-            <div className="admin-quote-date-control">
-              {!draft.noDate && (
-                <input
-                  type="date"
-                  min={editingReservation ? undefined : today()}
-                  value={draft.date}
-                  aria-label={uiText['datePrevue']}
-                  onChange={(event) => {
-                    const date = event.target.value;
+            <div className="admin-quote-identity-schedule">
+              <div className="admin-quote-identity-schedule-controls">
+                <div className="admin-quote-date-control">
+                  {!draft.noDate && (
+                    <input
+                      type="date"
+                      min={editingReservation ? undefined : today()}
+                      value={draft.date}
+                      aria-label={uiText['datePrevue']}
+                      onChange={(event) => {
+                        const date = event.target.value;
+                        setDraft((current) => ({
+                          ...current,
+                          date,
+                          month: date ? date.slice(0, 7) : current.month,
+                        }));
+                      }}
+                    />
+                  )}
+                  {draft.noDate && administrativeQuote && (
+                    <input
+                      type="month"
+                      value={draft.month}
+                      aria-label={uiText['moisSouhaite']}
+                      aria-required="true"
+                      onChange={(event) => {
+                        const month = event.target.value;
+                        setDraft((current) => ({ ...current, month }));
+                        if (month) onValidationCorrected(adminQuoteValidationToastKeys.dateMonth);
+                      }}
+                    />
+                  )}
+                  {administrativeQuote && (
+                    <label className="admin-quote-no-date">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(draft.noDate)}
+                        onChange={(event) => {
+                          const noDate = event.target.checked;
+                          setDraft((current) => ({
+                            ...current,
+                            noDate,
+                            date: noDate ? '' : current.date,
+                            timeSlot: noDate ? '' : current.timeSlot,
+                          }));
+                          if (noDate)
+                            onValidationCorrected(adminQuoteValidationToastKeys.startTime);
+                          else onValidationCorrected(adminQuoteValidationToastKeys.dateMonth);
+                        }}
+                      />
+                      <span>{uiText['dateADefinirMoisSeulement']}</span>
+                    </label>
+                  )}
+                </div>
+                <label className="admin-quote-start-time">
+                  <span>{uiText['debut']}</span>
+                  <input
+                    type="time"
+                    value={draft.timeSlot}
+                    aria-required={Boolean(draft.date)}
+                    onChange={(event) => {
+                      const timeSlot = event.target.value;
+                      setDraft((current) => ({ ...current, timeSlot }));
+                      if (timeSlot) onValidationCorrected(adminQuoteValidationToastKeys.startTime);
+                    }}
+                  />
+                </label>
+              </div>
+              {showAvailabilityCalendar && catalogue && (
+                <BookingAvailabilityCalendar
+                  catalogue={catalogue}
+                  vehicleId={draft.vehicleId}
+                  date={draft.date}
+                  timeSlot={draft.timeSlot}
+                  bookingId={bookingId}
+                  onDateChange={(date) => {
                     setDraft((current) => ({
                       ...current,
                       date,
                       month: date ? date.slice(0, 7) : current.month,
                     }));
+                    onValidationCorrected(adminQuoteValidationToastKeys.dateMonth);
+                  }}
+                  onTimeSlotChange={(timeSlot) => {
+                    setDraft((current) => ({ ...current, timeSlot }));
+                    onValidationCorrected(adminQuoteValidationToastKeys.startTime);
                   }}
                 />
-              )}
-              {draft.noDate && administrativeQuote && (
-                <input
-                  type="month"
-                  value={draft.month}
-                  aria-label={uiText['moisSouhaite']}
-                  aria-required="true"
-                  onChange={(event) => {
-                    const month = event.target.value;
-                    setDraft((current) => ({ ...current, month }));
-                    if (month) onValidationCorrected(adminQuoteValidationToastKeys.dateMonth);
-                  }}
-                />
-              )}
-              {administrativeQuote && (
-                <label className="admin-quote-no-date">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(draft.noDate)}
-                    onChange={(event) => {
-                      const noDate = event.target.checked;
-                      setDraft((current) => ({
-                        ...current,
-                        noDate,
-                        date: noDate ? '' : current.date,
-                        timeSlot: noDate ? '' : current.timeSlot,
-                      }));
-                      if (noDate) onValidationCorrected(adminQuoteValidationToastKeys.startTime);
-                      else onValidationCorrected(adminQuoteValidationToastKeys.dateMonth);
-                    }}
-                  />
-                  <span>{uiText['dateADefinirMoisSeulement']}</span>
-                </label>
               )}
             </div>
-            <label className="admin-quote-start-time">
-              <span>{uiText['debut']}</span>
-              <input
-                type="time"
-                value={draft.timeSlot}
-                aria-required={Boolean(draft.date)}
-                onChange={(event) => {
-                  const timeSlot = event.target.value;
-                  setDraft((current) => ({ ...current, timeSlot }));
-                  if (timeSlot) onValidationCorrected(adminQuoteValidationToastKeys.startTime);
-                }}
-              />
-            </label>
           </div>
           {!publicRequest && contactCard && (
             <section className="admin-quote-phone-contact">

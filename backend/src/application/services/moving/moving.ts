@@ -182,6 +182,54 @@ export class MovingService implements MovingUseCases {
         }
       : { available: true };
   }
+  async clientVehicleAvailabilityCalendar(
+    user: User,
+    input: { vehicleId: string; fromDate: string; toDate: string; bookingId?: string },
+  ) {
+    requireActiveUser(user);
+    requireValue(user.role === 'client', 'Cette vérification est réservée au client.');
+    const existingBooking = input.bookingId ? await this.get(user, input.bookingId) : null;
+    const catalogue = await this.catalogue.get();
+    const vehicle = catalogue.vehicles.find((item) => item.id === input.vehicleId);
+    if (!vehicle || vehicle.active === false) throw new AppError(409, messages.vehiculeInconnu);
+
+    const from = Date.parse(`${input.fromDate}T00:00:00Z`);
+    const to = Date.parse(`${input.toDate}T00:00:00Z`);
+    if (!Number.isFinite(from) || !Number.isFinite(to) || to < from || to - from > 40 * 86400000)
+      throw new AppError(400, 'La période demandée pour le calendrier est invalide.');
+
+    const listBookings = this.bookings.list;
+    if (typeof listBookings !== 'function') return { unavailableSlots: [] };
+    const sameVehicleBookings = await listBookings.call(
+      this.bookings,
+      undefined,
+      input.vehicleId,
+      false,
+    );
+    const slots = catalogue.settings.enabledSlots.length
+      ? catalogue.settings.enabledSlots.map(
+          (slot) => `${String(slot.startHour).padStart(2, '0')}:00`,
+        )
+      : ['08:00'];
+    const unavailableSlots: { date: string; timeSlot: string }[] = [];
+    for (let day = from; day <= to; day += 86400000) {
+      const date = new Date(day).toISOString().slice(0, 10);
+      for (const timeSlot of slots) {
+        if (
+          sameVehicleBookings.some(
+            (booking) =>
+              booking.id !== existingBooking?.id &&
+              booking.status !== 'cancelled' &&
+              booking.date === date &&
+              sameAppointmentHour(booking.timeSlot, timeSlot),
+          )
+        ) {
+          unavailableSlots.push({ date, timeSlot });
+        }
+      }
+    }
+    return { unavailableSlots };
+  }
   async create(user: User, input: BookingInput) {
     requireActiveUser(user);
     requireValue(

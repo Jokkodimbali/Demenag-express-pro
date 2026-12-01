@@ -187,6 +187,8 @@ export function createHttpApi(base = import.meta.env.VITE_API_URL || '/api'): Ap
     booking: (id) => request(`${httpRoutes.bookings}/${id}`),
     checkClientVehicleSlotAvailability: (input, signal) =>
       request(httpRoutes.bookingAvailability, 'POST', input, signal),
+    checkClientVehicleAvailabilityCalendar: (input, signal) =>
+      request(httpRoutes.bookingAvailabilityCalendar, 'POST', input, signal),
     deleteBooking: (id) => request(`${httpRoutes.bookings}/${id}`, 'DELETE'),
     trashedBookings: () => request(`${httpRoutes.bookings}/trash`),
     restoreBooking: (id) => request(`${httpRoutes.bookings}/${id}/restore`, 'POST'),

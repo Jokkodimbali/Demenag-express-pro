@@ -622,6 +622,7 @@ export function AdminCreateQuote({ publicRequest = false }: { publicRequest?: bo
               onToggle={() => toggleQuoteSection('client')}
               editingReference={state.editingBooking?.reference}
               publicRequest={publicRequest}
+              bookingId={state.editingBooking?.id}
               administrativeQuote={state.administrativeQuote}
               editingReservation={editingReservation}
               clientRecognition={clientRecognition}

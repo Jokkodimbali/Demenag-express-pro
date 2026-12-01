@@ -103,6 +103,10 @@ export interface BookingRepository {
     input: { vehicleId: string; date: string; timeSlot: string; bookingId?: string },
     signal?: AbortSignal,
   ): Promise<{ available: boolean; message?: string }>;
+  checkClientVehicleAvailabilityCalendar(
+    input: { vehicleId: string; fromDate: string; toDate: string; bookingId?: string },
+    signal?: AbortSignal,
+  ): Promise<{ unavailableSlots: { date: string; timeSlot: string }[] }>;
   deleteBooking(id: string): Promise<void>;
   trashedBookings(): Promise<{ booking: Booking; deletedAt: string }[]>;
   restoreBooking(id: string): Promise<void>;

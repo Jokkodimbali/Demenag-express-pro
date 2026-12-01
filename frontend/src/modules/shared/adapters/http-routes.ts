@@ -29,6 +29,7 @@ export const httpRoutes = {
   },
   bookings: '/bookings',
   bookingAvailability: '/bookings/availability',
+  bookingAvailabilityCalendar: '/bookings/availability/calendar',
   bookingClientRequest: (id: string) => `/bookings/${id}/client-request`,
   bookingReminders: (id: string) => `/bookings/${id}/reminders`,
   bookingTrips: (id: string) => `/bookings/${id}/trips`,

@@ -3,10 +3,46 @@ import test from 'node:test';
 import { blankDraft } from '../src/modules/booking/application/booking-draft';
 import { defaultAdminQuoteConfig } from '../src/modules/admin/quotes/application/services/admin-quote-config';
 import {
+  canPersistAdminQuoteDraftOnExit,
   readAdminQuoteDraft,
   saveAdminQuoteDraft,
   type AdminQuoteDraft,
 } from '../src/modules/admin/quotes/application/services/admin-quote-draft-storage';
+
+test('seul un nouveau devis admin peut être persisté à la sortie du formulaire', () => {
+  assert.equal(
+    canPersistAdminQuoteDraftOnExit({
+      publicRequest: false,
+      editingReservation: false,
+      role: 'admin',
+    }),
+    true,
+  );
+  assert.equal(
+    canPersistAdminQuoteDraftOnExit({
+      publicRequest: true,
+      editingReservation: false,
+      role: 'client',
+    }),
+    false,
+  );
+  assert.equal(
+    canPersistAdminQuoteDraftOnExit({
+      publicRequest: false,
+      editingReservation: true,
+      role: 'admin',
+    }),
+    false,
+  );
+  assert.equal(
+    canPersistAdminQuoteDraftOnExit({
+      publicRequest: false,
+      editingReservation: false,
+      role: 'driver',
+    }),
+    false,
+  );
+});
 
 test('le brouillon conserve les frais taxi et les heures supplémentaires après sortie et réouverture', async () => {
   const value: AdminQuoteDraft = {

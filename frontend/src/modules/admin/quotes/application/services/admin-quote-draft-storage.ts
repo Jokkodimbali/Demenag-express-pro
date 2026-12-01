@@ -1,5 +1,13 @@
 import type { Draft } from '../../../../booking/application/booking-draft';
-import type { Quote, RentalKitItem } from '../../../../shared/domain/model';
+import type { Quote, RentalKitItem, Role } from '../../../../shared/domain/model';
+
+export function canPersistAdminQuoteDraftOnExit(input: {
+  publicRequest: boolean;
+  editingReservation: boolean;
+  role: Role | null | undefined;
+}) {
+  return !input.publicRequest && !input.editingReservation && input.role === 'admin';
+}
 
 export type AdminQuoteConfig = {
   trips: number;

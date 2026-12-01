@@ -76,6 +76,10 @@ export interface MovingUseCases {
       bookingId?: string;
     },
   ): Promise<{ available: boolean; message?: string }>;
+  clientVehicleAvailabilityCalendar(
+    user: User,
+    input: { vehicleId: string; fromDate: string; toDate: string; bookingId?: string },
+  ): Promise<{ unavailableSlots: { date: string; timeSlot: string }[] }>;
   create(user: User, input: BookingInput): Promise<Booking>;
   updateClientRequest(
     user: User,

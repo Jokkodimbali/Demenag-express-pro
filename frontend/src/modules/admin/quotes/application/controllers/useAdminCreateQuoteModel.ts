@@ -9,6 +9,7 @@ import {
   readAdminQuoteDraft,
   saveAdminQuoteDraft,
   clearAdminQuoteDraft,
+  canPersistAdminQuoteDraftOnExit,
   type AdminQuoteDraft,
   type AdminQuoteConfig,
 } from '../services/admin-quote-draft-storage';
@@ -428,11 +429,13 @@ export function useAdminCreateQuoteModel(publicRequest: boolean) {
   }, [draft, quoteConfig, quoteKind, tollLines]);
   useEffect(
     () => () => {
+      if (!canPersistAdminQuoteDraftOnExit({ publicRequest, editingReservation, role: user?.role }))
+        return;
       const value = latestAdminQuoteDraft.current;
       if (!persistAdminQuoteDraftOnExit.current || !value) return;
       draftSaveQueue.current = draftSaveQueue.current.then(() => saveAdminQuoteDraft(api, value));
     },
-    [api],
+    [api, editingReservation, publicRequest, user?.role],
   );
   const setQuoteDraftFromUser = useCallback(
     (update: Parameters<typeof setDraft>[0]) => {
@@ -668,13 +671,17 @@ export function useAdminCreateQuoteModel(publicRequest: boolean) {
   ]);
 
   useEffect(() => {
+    if (!canPersistAdminQuoteDraftOnExit({ publicRequest, editingReservation, role: user?.role })) {
+      previousDraftLocationKey.current = draftLocationKey;
+      return;
+    }
     if (previousDraftLocationKey.current !== draftLocationKey) {
       const value = latestAdminQuoteDraft.current;
       if (persistAdminQuoteDraftOnExit.current && value)
         draftSaveQueue.current = draftSaveQueue.current.then(() => saveAdminQuoteDraft(api, value));
       previousDraftLocationKey.current = draftLocationKey;
     }
-  }, [api, draftLocationKey]);
+  }, [api, draftLocationKey, editingReservation, publicRequest, user?.role]);
 
   useEffect(() => {
     if (!publicRequest || !user) return;

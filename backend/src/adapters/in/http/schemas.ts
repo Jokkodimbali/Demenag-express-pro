@@ -308,6 +308,18 @@ export const vehicleSlotAvailabilitySchema = z.object({
   timeSlot: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
   bookingId: z.uuid().optional(),
 });
+export const vehicleAvailabilityCalendarSchema = z
+  .object({
+    vehicleId: z.string().trim().min(1).max(80),
+    fromDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    toDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    bookingId: z.uuid().optional(),
+  })
+  .refine((input) => {
+    const from = Date.parse(`${input.fromDate}T00:00:00Z`);
+    const to = Date.parse(`${input.toDate}T00:00:00Z`);
+    return Number.isFinite(from) && Number.isFinite(to) && to >= from && to - from <= 40 * 86400000;
+  });
 export const workPlanReviewSchema = z.object({
   status: z.enum(['pending', 'respected', 'late', 'not_respected']),
   reason: z.string().max(1000),
