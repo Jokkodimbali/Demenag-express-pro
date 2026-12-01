@@ -17,11 +17,11 @@
   "rewrites": [
     {
       "source": "/api",
-      "destination": "https://api.demenagexpresspro.com/api"
+      "destination": "https://demenag-express-pro.onrender.com/api"
     },
     {
       "source": "/api/(.*)",
-      "destination": "https://api.demenagexpresspro.com/api/$1"
+      "destination": "https://demenag-express-pro.onrender.com/api/$1"
     },
     {
       "source": "/(.*)",
