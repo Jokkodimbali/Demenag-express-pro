@@ -127,6 +127,190 @@ test('activer des frais taxi refacturés augmente le devis sans changer la marge
   assert.equal(marginWithTaxi, marginWithoutTaxi);
 });
 
+test('la formule Standard ne retire aucun coût de menuisier malgré les articles démontables', () => {
+  assert.equal(
+    quoteGrossMargin({
+      quoteTotal: 100_000,
+      hasBillableContent: true,
+      inventory: inventoryForQuote(),
+      accounting,
+      billingMode: 'standard',
+      providedCrew: 6,
+      manoeuvreCount: 6,
+      taxiCharges: 0,
+    }),
+    70_000,
+  );
+});
+
+test('chaque formule sans charge affiche une marge vide, même avec un transport facturé', () => {
+  for (const billingMode of ['complete', 'standard', 'driver-rental'] as const) {
+    assert.equal(
+      quoteGrossMargin({
+        quoteTotal: 50_000,
+        hasBillableContent: true,
+        inventory: blankInventory(),
+        accounting,
+        billingMode,
+        providedCrew: 0,
+        manoeuvreCount: 0,
+        taxiCharges: 0,
+      }),
+      null,
+      billingMode,
+    );
+  }
+});
+
+test('la formule Économique ne déduit aucune charge, même avec la menuiserie incluse', () => {
+  const input = {
+    quoteTotal: 100_000,
+    hasBillableContent: true,
+    inventory: inventoryForQuote(),
+    accounting,
+    billingMode: 'driver-rental' as const,
+    providedCrew: 6,
+    manoeuvreCount: 0,
+    taxiCharges: 3_000,
+    nightWorkCharge: 1_000,
+  };
+  assert.equal(quoteGrossMargin(input), null);
+  assert.equal(quoteGrossMargin({ ...input, menuIncluded: true }), null);
+});
+
+test('les charges historiques non applicables ne créent pas de marge en location avec chauffeur', () => {
+  const savedQuote = {
+    price: {
+      lines: [{ label: 'Transport Sprinter', quantity: 1, unitPrice: 50_000, total: 50_000 }],
+      total: 50_000,
+      discount: 0,
+      tier: 0,
+      trips: 1,
+      currency: 'XOF',
+    },
+    billingMode: 'driver-rental',
+    menuIncluded: false,
+    accountingCosts: { movers: 2, moverAmount: 10_000, carpenters: 1, carpenterAmount: 5_000 },
+    pricingInput: { taxiFeeAmount: 3_000, taxiFeeApplied: true },
+  } as unknown as Quote;
+  assert.equal(
+    quoteGrossMarginForDisplayedPrice({
+      displayedPrice: savedQuote.price,
+      savedQuote,
+      fallbackBillingMode: 'complete',
+      hasBillableContent: true,
+      inventory: inventoryForQuote(),
+      accounting,
+      fallbackProvidedCrew: 2,
+      fallbackTaxiCharges: 3_000,
+    }),
+    null,
+  );
+  assert.equal(
+    quoteGrossMarginForDisplayedPrice({
+      displayedPrice: savedQuote.price,
+      savedQuote: { ...savedQuote, menuIncluded: true },
+      fallbackBillingMode: 'complete',
+      hasBillableContent: true,
+      inventory: inventoryForQuote(),
+      accounting,
+      fallbackProvidedCrew: 2,
+      fallbackTaxiCharges: 3_000,
+    }),
+    null,
+  );
+});
+
+test('un devis final enregistré reprend ses charges comptables figées', () => {
+  const savedQuote = {
+    price: {
+      lines: [{ label: 'Manœuvres', quantity: 2, unitPrice: 6_500, total: 13_000 }],
+      total: 100_000,
+      discount: 0,
+      tier: 0,
+      trips: 1,
+      currency: 'XOF',
+    },
+    billingMode: 'standard',
+    providedCrew: 2,
+    accountingCosts: { movers: 2, moverAmount: 12_000, carpenters: 1, carpenterAmount: 5_000 },
+    pricingInput: { taxiFeeAmount: 3_000, taxiFeeApplied: true },
+  } as unknown as Quote;
+  assert.equal(
+    quoteGrossMarginForDisplayedPrice({
+      displayedPrice: savedQuote.price,
+      savedQuote,
+      fallbackBillingMode: 'complete',
+      hasBillableContent: true,
+      inventory: inventoryForQuote(),
+      accounting,
+      fallbackProvidedCrew: 6,
+      fallbackTaxiCharges: 0,
+    }),
+    85_000,
+  );
+});
+
+test('un ancien devis sans coûts figés compte les manœuvres réellement affichées', () => {
+  const inventory = blankInventory();
+  inventory.crew = 3;
+  const savedQuote = {
+    price: {
+      lines: [{ label: 'Manœuvre (RDC → RDC)', quantity: 6, unitPrice: 10_000, total: 60_000 }],
+      total: 104_000,
+      discount: 0,
+      tier: 0,
+      trips: 1,
+      currency: 'XOF',
+    },
+    billingMode: 'complete',
+  } as unknown as Quote;
+
+  assert.equal(
+    quoteGrossMarginForDisplayedPrice({
+      displayedPrice: savedQuote.price,
+      savedQuote,
+      fallbackBillingMode: 'complete',
+      hasBillableContent: true,
+      inventory,
+      accounting: { ...accounting, moverCostPerMove: 6_000 },
+      fallbackProvidedCrew: 3,
+      fallbackTaxiCharges: 0,
+    }),
+    68_000,
+  );
+});
+
+test('les heures de nuit ne créent pas une équipe de manœuvres sur un ancien devis', () => {
+  const savedQuote = {
+    price: {
+      lines: [
+        { label: 'Transport', quantity: 1, unitPrice: 30_000, total: 30_000 },
+        { label: 'Manœuvres · heures après 20 h', quantity: 2, unitPrice: 500, total: 1_000 },
+      ],
+      total: 31_000,
+      discount: 0,
+      tier: 0,
+      trips: 1,
+      currency: 'XOF',
+    },
+    billingMode: 'standard',
+  } as unknown as Quote;
+  assert.equal(
+    quoteGrossMarginForDisplayedPrice({
+      displayedPrice: savedQuote.price,
+      savedQuote,
+      fallbackBillingMode: 'standard',
+      hasBillableContent: true,
+      inventory: blankInventory(),
+      accounting,
+      fallbackProvidedCrew: 3,
+      fallbackTaxiCharges: 0,
+    }),
+    30_000,
+  );
+});
+
 test('la marge reste indisponible tant que les paramètres comptables ne sont pas chargés', () => {
   assert.equal(
     quoteGrossMargin({

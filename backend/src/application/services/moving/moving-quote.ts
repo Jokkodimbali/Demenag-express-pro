@@ -257,6 +257,7 @@ export async function createQuote(
           quoteAccountingConfiguration,
           billingMode,
           providedCrew,
+          menuIncluded,
         )
       : undefined;
   const quote: Quote = {

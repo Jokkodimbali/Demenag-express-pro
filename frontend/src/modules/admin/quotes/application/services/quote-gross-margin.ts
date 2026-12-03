@@ -23,6 +23,7 @@ function quoteAccountingCosts(input: {
   inventory: Inventory;
   accounting: AccountingFinanceConfiguration;
   billingMode: Quote['billingMode'];
+  menuIncluded?: boolean;
   providedCrew: number;
   manoeuvreCount: number;
 }): QuoteAccountingCosts {
@@ -66,21 +67,30 @@ function quoteAccountingCosts(input: {
     carpenterAmount += quantity * unitPrice;
   };
 
-  for (const [key, item] of Object.entries(inventory.entries)) {
-    addCarpenterCost(key, item.quantity, item.size, item.origin, item.dismantle, !!item.menuisier);
-  }
-  for (const item of inventory.variants) {
-    addCarpenterCost(
-      item.itemKey,
-      item.quantity,
-      item.size,
-      item.origin,
-      item.dismantle,
-      !!item.menuisier,
-    );
-  }
-  for (const item of inventory.custom) {
-    addCarpenterCost('custom', item.quantity, 1, item.origin, !!item.dismantle, false, item);
+  if (billingMode === 'complete') {
+    for (const [key, item] of Object.entries(inventory.entries)) {
+      addCarpenterCost(
+        key,
+        item.quantity,
+        item.size,
+        item.origin,
+        item.dismantle,
+        !!item.menuisier,
+      );
+    }
+    for (const item of inventory.variants) {
+      addCarpenterCost(
+        item.itemKey,
+        item.quantity,
+        item.size,
+        item.origin,
+        item.dismantle,
+        !!item.menuisier,
+      );
+    }
+    for (const item of inventory.custom) {
+      addCarpenterCost('custom', item.quantity, 1, item.origin, !!item.dismantle, false, item);
+    }
   }
 
   return {
@@ -97,6 +107,7 @@ export function quoteGrossMargin(input: {
   inventory: Inventory;
   accounting: AccountingFinanceConfiguration | null;
   billingMode: Quote['billingMode'];
+  menuIncluded?: boolean;
   providedCrew: number;
   manoeuvreCount: number;
   taxiCharges: number;
@@ -104,16 +115,22 @@ export function quoteGrossMargin(input: {
 }): number | null {
   const { quoteTotal, hasBillableContent, accounting, taxiCharges, nightWorkCharge = 0 } = input;
   if (!hasBillableContent || quoteTotal == null || !accounting) return null;
+  if (input.billingMode === 'driver-rental') return null;
   const costs = quoteAccountingCosts({ ...input, accounting });
-  const totalCharges = costs.moverAmount + costs.carpenterAmount + taxiCharges + nightWorkCharge;
+  const employeeCharges = taxiCharges + nightWorkCharge;
+  const totalCharges = costs.moverAmount + costs.carpenterAmount + employeeCharges;
   if (totalCharges <= 0) return null;
   return quoteTotal - totalCharges;
 }
 
 export function quoteGrossMarginForDisplayedPrice(input: {
   displayedPrice: Price | null;
-  savedQuote?: Pick<Quote, 'price' | 'pricingInput' | 'billingMode' | 'providedCrew'>;
+  savedQuote?: Pick<
+    Quote,
+    'price' | 'pricingInput' | 'billingMode' | 'menuIncluded' | 'providedCrew' | 'accountingCosts'
+  >;
   fallbackBillingMode: Quote['billingMode'];
+  fallbackMenuIncluded?: boolean;
   hasBillableContent: boolean;
   inventory: Inventory;
   accounting: AccountingFinanceConfiguration | null;
@@ -140,8 +157,13 @@ export function quoteGrossMarginForDisplayedPrice(input: {
       (savedQuote.pricingInput?.taxiFeeApplied === false ? 0 : null))
     : null;
   const billingMode = savedQuote?.billingMode ?? input.fallbackBillingMode;
+  if (billingMode === 'driver-rental') return null;
+  const menuIncluded = savedQuote?.menuIncluded ?? input.fallbackMenuIncluded;
   const manoeuvreCount = lines
-    .filter((line) => /man[œo]uvre/iu.test(line.label) && !/heures au-delà/iu.test(line.label))
+    .filter(
+      (line) =>
+        /man[œo]uvre/iu.test(line.label) && !/heures (?:au-delà|après 20 h)/iu.test(line.label),
+    )
     .reduce((sum, line) => sum + line.quantity, 0);
   const nightWorkCharge = lines
     .filter((line) =>
@@ -151,16 +173,26 @@ export function quoteGrossMarginForDisplayedPrice(input: {
     )
     .reduce((sum, line) => sum + line.total, 0);
 
+  const displayedTotal = input.hasBillableContent ? (displayedPrice?.total ?? null) : null;
+  if (savedQuote?.accountingCosts && displayedTotal !== null) {
+    const { moverAmount, carpenterAmount } = savedQuote.accountingCosts;
+    const assemblyIncluded = billingMode === 'complete';
+    const charges =
+      moverAmount +
+      (assemblyIncluded ? carpenterAmount : 0) +
+      (savedTaxiCharges ?? input.fallbackTaxiCharges);
+    return charges > 0 ? displayedTotal - charges : null;
+  }
   return quoteGrossMargin({
-    quoteTotal: input.hasBillableContent ? (displayedPrice?.total ?? null) : null,
+    quoteTotal: displayedTotal,
     hasBillableContent: input.hasBillableContent,
     inventory: input.inventory,
     accounting: input.accounting,
     billingMode,
-    providedCrew: savedQuote?.providedCrew || input.fallbackProvidedCrew,
+    menuIncluded,
+    providedCrew: savedQuote ? manoeuvreCount : input.fallbackProvidedCrew,
     manoeuvreCount,
-    taxiCharges:
-      billingMode === 'driver-rental' ? 0 : (savedTaxiCharges ?? input.fallbackTaxiCharges),
-    nightWorkCharge: billingMode === 'driver-rental' ? 0 : nightWorkCharge,
+    taxiCharges: savedTaxiCharges ?? input.fallbackTaxiCharges,
+    nightWorkCharge,
   });
 }

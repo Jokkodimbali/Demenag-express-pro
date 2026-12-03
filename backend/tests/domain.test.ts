@@ -495,14 +495,24 @@ test('la location avec chauffeur exclut les manœuvres de l’entreprise des cha
   } as Booking['estimate'];
 
   const completeCosts = captureAccountingCosts(booking, price, null, 'complete');
+  const standardCosts = captureAccountingCosts(booking, price, null, 'standard');
   const rentalCosts = captureAccountingCosts(booking, price, null, 'driver-rental');
+  const rentalWithAssemblyCosts = captureAccountingCosts(
+    booking,
+    price,
+    null,
+    'driver-rental',
+    0,
+    true,
+  );
 
   assert.equal(completeCosts.movers, 3);
   assert.equal(completeCosts.moverAmount, 15_000);
   assert.equal(rentalCosts.movers, 0);
   assert.equal(rentalCosts.moverAmount, 0);
-  assert.equal(rentalCosts.carpenters, completeCosts.carpenters);
-  assert.equal(rentalCosts.carpenterAmount, completeCosts.carpenterAmount);
+  assert.equal(standardCosts.carpenterAmount, 0);
+  assert.equal(rentalCosts.carpenterAmount, 0);
+  assert.equal(rentalWithAssemblyCosts.carpenterAmount, 0);
 
   const correctedStoredCosts = accountingCostsForQuote(
     booking,
@@ -520,8 +530,43 @@ test('la location avec chauffeur exclut les manœuvres de l’entreprise des cha
   );
   assert.equal(correctedStoredCosts.movers, 0);
   assert.equal(correctedStoredCosts.moverAmount, 0);
-  assert.equal(correctedStoredCosts.carpenters, 1);
-  assert.equal(correctedStoredCosts.carpenterAmount, 12_000);
+  assert.equal(correctedStoredCosts.carpenters, 0);
+  assert.equal(correctedStoredCosts.carpenterAmount, 0);
+  assert.equal(
+    accountingCostsForQuote(
+      booking,
+      {
+        price,
+        billingMode: 'standard',
+        accountingCosts: {
+          movers: 3,
+          moverAmount: 15_000,
+          carpenters: 1,
+          carpenterAmount: 12_000,
+        },
+      },
+      null,
+    ).carpenterAmount,
+    0,
+  );
+  assert.equal(
+    accountingCostsForQuote(
+      booking,
+      {
+        price,
+        billingMode: 'driver-rental',
+        menuIncluded: true,
+        accountingCosts: {
+          movers: 3,
+          moverAmount: 15_000,
+          carpenters: 1,
+          carpenterAmount: 12_000,
+        },
+      },
+      null,
+    ).carpenterAmount,
+    0,
+  );
 });
 
 test('les frais taxi enregistrés sur un devis final sont repris comme charge comptable une seule fois', () => {

@@ -1068,6 +1068,7 @@ export function useAdminCreateQuoteModel(publicRequest: boolean) {
       : null,
     savedQuote: marginQuoteSnapshot,
     fallbackBillingMode: quoteConfig.billingMode,
+    fallbackMenuIncluded: quoteConfig.menuIncluded,
     hasBillableContent: hasBillableQuoteContent,
     inventory: draft.inventory,
     accounting: accountingConfiguration,

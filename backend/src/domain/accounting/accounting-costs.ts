@@ -62,8 +62,9 @@ export function captureAccountingCosts(
   booking: Booking,
   price: Price,
   config: Pick<AccountingFinanceConfiguration, 'menuPrices' | 'moverCostPerMove'> | null,
-  billingMode?: Quote['billingMode'],
+  billingMode: Quote['billingMode'] = 'complete',
   providedCrew?: number,
+  _menuIncluded = false,
 ) {
   const source = booking.inventorySnapshot?.sourceInventory;
   const movers =
@@ -113,12 +114,14 @@ export function captureAccountingCosts(
         : menuUnitPrice(config, normalized, itemOrigin, sized);
     carpenterAmount += quantity * unitPrice;
   };
-  for (const [key, item] of Object.entries(source?.entries ?? {}))
-    add(key, item.quantity, item.size, item.origin, item.dismantle, !!item.menuisier);
-  for (const item of source?.variants ?? [])
-    add(item.itemKey, item.quantity, item.size, item.origin, item.dismantle, !!item.menuisier);
-  for (const item of source?.custom ?? [])
-    add('custom', item.quantity, 1, item.origin, !!item.dismantle, false, item);
+  if (billingMode === 'complete') {
+    for (const [key, item] of Object.entries(source?.entries ?? {}))
+      add(key, item.quantity, item.size, item.origin, item.dismantle, !!item.menuisier);
+    for (const item of source?.variants ?? [])
+      add(item.itemKey, item.quantity, item.size, item.origin, item.dismantle, !!item.menuisier);
+    for (const item of source?.custom ?? [])
+      add('custom', item.quantity, 1, item.origin, !!item.dismantle, false, item);
+  }
   const nightWorkAmount = price.lines
     .filter((line) =>
       /^(?:Majoration de travail de nuit|Man[œo]uvres · heures au-delà)/iu.test(line.label),
@@ -134,24 +137,36 @@ export function captureAccountingCosts(
 
 export function accountingCostsForQuote(
   booking: Booking,
-  quote: Pick<Quote, 'price' | 'billingMode' | 'accountingCosts' | 'providedCrew' | 'pricingInput'>,
+  quote: Pick<
+    Quote,
+    'price' | 'billingMode' | 'menuIncluded' | 'accountingCosts' | 'providedCrew' | 'pricingInput'
+  >,
   config: Pick<AccountingFinanceConfiguration, 'menuPrices' | 'moverCostPerMove'> | null,
 ) {
+  const billingMode = quote.billingMode ?? 'complete';
+  if (billingMode === 'driver-rental')
+    return { movers: 0, moverAmount: 0, carpenters: 0, carpenterAmount: 0, taxiAmount: 0 };
   const costs =
     quote.accountingCosts ??
-    captureAccountingCosts(booking, quote.price, config, quote.billingMode, quote.providedCrew);
-  const taxiAmount =
-    quote.billingMode === 'driver-rental'
-      ? 0
-      : asInt(
-          quote.pricingInput?.taxiFeeAmount ??
-            quote.pricingInput?.extraLines
-              .filter((line) => line.label.startsWith('Frais taxi'))
-              .reduce((sum, line) => sum + Math.round(line.quantity * line.unitPrice), 0) ??
-            0,
-        );
+    captureAccountingCosts(
+      booking,
+      quote.price,
+      config,
+      billingMode,
+      quote.providedCrew,
+      quote.menuIncluded,
+    );
+  const taxiAmount = asInt(
+    quote.pricingInput?.taxiFeeAmount ??
+      quote.pricingInput?.extraLines
+        .filter((line) => line.label.startsWith('Frais taxi'))
+        .reduce((sum, line) => sum + Math.round(line.quantity * line.unitPrice), 0) ??
+      0,
+  );
+  const assemblyIncluded = billingMode === 'complete';
   return {
-    ...(quote.billingMode === 'driver-rental' ? { ...costs, movers: 0, moverAmount: 0 } : costs),
+    ...costs,
+    ...(assemblyIncluded ? {} : { carpenters: 0, carpenterAmount: 0 }),
     taxiAmount,
   };
 }
