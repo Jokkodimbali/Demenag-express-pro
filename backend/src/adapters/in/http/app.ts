@@ -28,7 +28,11 @@ export function createApp(deps: Dependencies) {
       res.status(503).json({ message: messages.baseDeDonneesIndisponible });
     }
   });
-  app.get(apiRoutes.catalogue, async (_req, res) => res.json(await deps.catalogue.get()));
+  app.get(apiRoutes.catalogue, async (_req, res) => {
+    // Revalidation par ETag : le catalogue inchangé revient en 304, sans retélécharger ses images.
+    res.setHeader('Cache-Control', 'no-cache');
+    res.json(await deps.catalogue.get());
+  });
   app.get(apiRoutes.inventoryIllustration, async (req, res) => {
     const key = inventoryImageKey.parse(req.params.key);
     res.json({ image: await deps.catalogue.inventoryIllustration(key) });

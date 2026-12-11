@@ -2,6 +2,7 @@ import type { Express } from 'express';
 import { z } from 'zod';
 import type { Access } from './access.js';
 import { getActor } from './actor.js';
+import { withoutSnapshotImages } from './booking-list-payload.js';
 import type { Dependencies } from './dependencies.js';
 import type { NotificationPublisher } from '../../../application/ports/index.js';
 import { messages } from '../../../domain/shared/messages/fr.js';
@@ -71,7 +72,7 @@ export function registerBookingRoutes(
     );
   });
   app.get(apiRoutes.bookings, authenticate, async (_req, res) =>
-    res.json(await deps.moving.list(getActor(res))),
+    res.json((await deps.moving.list(getActor(res))).map(withoutSnapshotImages)),
   );
   app.post(`${apiRoutes.bookings}/availability`, authenticate, async (req, res) => {
     const input = vehicleSlotAvailabilitySchema.parse(req.body);
@@ -133,7 +134,12 @@ export function registerBookingRoutes(
     );
   });
   app.get(`${apiRoutes.bookings}/trash`, authenticate, admin, async (_req, res) =>
-    res.json(await deps.moving.trashed(getActor(res))),
+    res.json(
+      (await deps.moving.trashed(getActor(res))).map((item) => ({
+        ...item,
+        booking: withoutSnapshotImages(item.booking),
+      })),
+    ),
   );
   app.post(`${apiRoutes.bookings}/:id/restore`, authenticate, admin, async (req, res) => {
     await deps.moving.restore(getActor(res), z.uuid().parse(req.params.id));

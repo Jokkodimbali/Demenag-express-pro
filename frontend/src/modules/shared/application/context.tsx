@@ -9,6 +9,7 @@ import {
 } from 'react';
 import type { Catalogue, TollPoint, User } from '../domain/model';
 import { errorMessage } from './error-message';
+import { withCatalogueImages } from './presentation/pdf-settings-images';
 import type {
   AccountingDocumentExporter,
   ApplicationApi,
@@ -295,7 +296,8 @@ export function AppProvider({
     <AppContext.Provider
       value={{
         api,
-        exportQuote,
+        exportQuote: (booking, quote, settings) =>
+          exportQuote(booking, quote, withCatalogueImages(settings, catalogue?.settings)),
         exportAccounting,
         exportPlanningWeek,
         exportTariffDocument,

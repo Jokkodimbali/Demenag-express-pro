@@ -1,6 +1,7 @@
 import type { Express } from 'express';
 import type { Access } from './access.js';
 import { getActor } from './actor.js';
+import { withoutSnapshotImages } from './booking-list-payload.js';
 import type { Dependencies } from './dependencies.js';
 import {
   driverAvailabilitySchema,
@@ -37,6 +38,6 @@ export function registerDriverRoutes(
     ),
   );
   app.get(apiRoutes.driver.bookings, access.authenticate, async (_req, res) =>
-    res.json(await deps.drivers.bookings(getActor(res))),
+    res.json((await deps.drivers.bookings(getActor(res))).map(withoutSnapshotImages)),
   );
 }

@@ -71,7 +71,7 @@ export function NotificationCenter({ user }: { user: User | null }) {
     void sync(false);
     const poll = window.setInterval(() => {
       if (document.visibilityState === 'visible') void sync(true);
-    }, 5000);
+    }, 30000);
     const onVisibilityChange = () => {
       if (document.visibilityState === 'visible') void sync(true);
     };

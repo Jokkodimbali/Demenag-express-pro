@@ -1,4 +1,4 @@
-const CACHE_NAME = 'demenag-shell-v2';
+const CACHE_NAME = 'demenag-shell-v3';
 const APP_SHELL = ['/', '/manifest.webmanifest', '/assets/pwa-192.png', '/assets/pwa-512.png'];
 
 function cacheResponse(request, response) {
@@ -53,7 +53,9 @@ self.addEventListener('fetch', (event) => {
         (cached) =>
           cached ||
           fetch(request).then((response) => {
-            if (response.ok) cacheResponse(request, response);
+            // Ne jamais mémoriser la page HTML à la place d'un fichier manquant.
+            const isHtml = response.headers.get('content-type')?.includes('text/html');
+            if (response.ok && !isHtml) cacheResponse(request, response);
             return response;
           }),
       ),
