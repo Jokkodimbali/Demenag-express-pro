@@ -90,7 +90,7 @@ export function AdminCreateQuoteAside({
       <div className="admin-quote-paper" aria-label={uiText['apercuDuDevisEnDirect']}>
         <header>
           <div className="admin-quote-brand">
-            <img src="/assets/logo.png" alt="" />
+            <img src="/assets/logo-dark.png?v=20261214" alt="" />
             <div>
               <strong>{uiText['demenagEXPRESSPROMTH']}</strong>
               <span>

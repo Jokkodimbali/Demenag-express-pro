@@ -45,16 +45,8 @@ export function Layout() {
       </a>
       <header className="reference-header">
         <div className="reference-header-inner">
-          <Link
-            to={routes.home}
-            className="reference-brand"
-            aria-label={uiText['demenagExpressProMTH']}
-          >
-            <img src="/assets/logo.png" alt={uiText['demenagExpressProMTH']} />
-            <span>
-              <strong>{uiText['demenagEXPRESS']}</strong>
-              <small>{uiText['proMTH']}</small>
-            </span>
+          <Link to={routes.home} className="reference-brand" aria-label="Demenag Express Pro">
+            <img src="/assets/logo-horizontal.png" alt="" />
           </Link>
           <nav aria-label={uiText['navigationPrincipale']}>
             <Link className="reference-nav-book" to={`${routes.home}#reserver`}>

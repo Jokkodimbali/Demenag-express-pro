@@ -80,7 +80,7 @@ export interface MovingUseCases {
     user: User,
     input: { vehicleId: string; fromDate: string; toDate: string; bookingId?: string },
   ): Promise<{ unavailableSlots: { date: string; timeSlot: string }[] }>;
-  create(user: User, input: BookingInput): Promise<Booking>;
+  create(user: User, input: BookingInput, onCreated?: () => void): Promise<Booking>;
   updateClientRequest(
     user: User,
     id: string,

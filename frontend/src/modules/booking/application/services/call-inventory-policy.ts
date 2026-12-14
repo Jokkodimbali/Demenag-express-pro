@@ -10,6 +10,7 @@ import {
   estimatedInventoryItemVolume,
   estimateMovingWork,
 } from '../../../moving/domain/estimate/moving-estimate';
+import { customItemVolume } from '../../../moving/domain/estimate/moving-estimate-inventory';
 import { referenceAnnexVolume } from '../../../moving/domain/estimate/reference-inventory-note';
 import { referencePlannedTrips } from '../../../moving/application/services/loading-simulation-model';
 import { assemblyCount } from '../../../moving/domain/inventory/inventory-count';
@@ -172,6 +173,18 @@ export function estimateCallInventory(input: {
   });
 }
 
+/** What the inventory may overwrite in the quote: nothing once the operator has taken over. */
+export function inventoryEstimateUpdates(
+  estimate: { volume: number; crew: number; trips: number } | null,
+  manualCalculation: boolean,
+) {
+  const applies = !manualCalculation && estimate !== null;
+  return {
+    crew: applies && estimate.volume > 0 ? estimate.crew : undefined,
+    trips: applies && estimate.trips ? estimate.trips : undefined,
+  };
+}
+
 export function summarizeCallInventory(inventory: Inventory) {
   const total =
     Object.values(inventory.entries).reduce((sum, item) => sum + item.quantity, 0) +
@@ -198,13 +211,7 @@ export function summarizeCallInventory(inventory: Inventory) {
           item.quantity,
       0,
     ) +
-    inventory.custom.reduce(
-      (sum, item) =>
-        sum +
-        estimatedInventoryItemVolume('custom', 1, Boolean(item.dismantle), item.format) *
-          item.quantity,
-      0,
-    );
+    inventory.custom.reduce((sum, item) => sum + customItemVolume(item) * item.quantity, 0);
   const quantityOf = (key: string) =>
     (inventory.entries[key]?.quantity ?? 0) +
     inventory.variants

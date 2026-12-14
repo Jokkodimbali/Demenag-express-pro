@@ -106,12 +106,13 @@ test('a booking keeps its inventory and admin edits preserve or clear planning s
   assert.ok(saved);
   assert.equal((saved as Booking).fromAddress, input.fromAddress);
   assert.equal((saved as Booking).toAddress, input.toAddress);
-  assert.equal((saved as Booking).distanceKm, 14);
-  assert.equal((saved as Booking).estimate.total, 60000);
+  // La distance envoyée par un client est ignorée : seul l’itinéraire compte (20 km).
+  assert.equal((saved as Booking).distanceKm, 20);
+  assert.equal((saved as Booking).estimate.total, 74000);
   assert.deepEqual((saved as Booking).inventorySnapshot, inventory);
   assert.equal((saved as Booking).quotes.length, 1);
   assert.equal((saved as Booking).quotes[0]?.kind, 'provisional');
-  assert.equal((saved as Booking).quotes[0]?.price.total, 60000);
+  assert.equal((saved as Booking).quotes[0]?.price.total, 74000);
   assert.equal((saved as Booking).quotes[0]?.price.trips, 2);
 
   const administrator: User = {

@@ -23,11 +23,9 @@
   border-bottom: 1px solid #3b4046;
 }
 .auth-brand img {
-  width: 46px;
-  height: 46px;
-  flex: 0 0 auto;
+  width: min(100%, 255px);
+  height: auto;
   object-fit: contain;
-  border-radius: 10px;
 }
 .auth-brand > span {
   display: flex;

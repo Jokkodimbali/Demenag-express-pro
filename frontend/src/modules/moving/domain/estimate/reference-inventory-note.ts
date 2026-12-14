@@ -1,5 +1,5 @@
 import type { Inventory, InventoryFormat } from '../inventory/inventory';
-import { inventoryFlags, inventoryItems } from '../inventory/inventory';
+import { inventoryFlags, inventoryItems, lowerFirst } from '../inventory/inventory';
 import { estimatedInventoryItemVolume, type MovingEstimate } from './moving-estimate';
 
 const dwellingVolumes: Record<string, number> = {
@@ -65,7 +65,7 @@ export function referenceInventoryNote(
     menuisier: boolean,
   ) => {
     if (quantity <= 0) return;
-    let text = `- ${quantity} ${quantity > 1 ? plural.toLowerCase() : label.toLowerCase()}`;
+    let text = `- ${quantity} ${lowerFirst(quantity > 1 ? plural : label)}`;
     if (sizeLabel) {
       const singular = sizeLabel.replace(/s$/u, '');
       text += ` de ${size} ${size > 1 ? sizeLabel : singular}`;
@@ -130,7 +130,7 @@ export function referenceInventoryNote(
     const facts = [
       hasDimensions ? `${dimensions.join(' × ')} cm` : '',
       item.kg && item.kg > 0 ? `${item.kg} kg` : '',
-      like ? `comme ${like.label.toLowerCase()}` : '',
+      like ? `comme ${lowerFirst(like.label)}` : '',
       item.up ? 'toujours debout' : '',
       item.frag ? 'fragile' : '',
       item.notop ? 'ne rien poser dessus' : '',

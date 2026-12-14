@@ -53,8 +53,8 @@ export async function generateLoadingSimulationPdf({
         }
       };
       const imageData =
-        (await imageDataUrl('/assets/logo.png')) ??
-        (await assetDataUrl('/assets/logo.png').catch(() => null));
+        (await imageDataUrl('/assets/logo-dark.png?v=20261214')) ??
+        (await assetDataUrl('/assets/logo-dark.png?v=20261214').catch(() => null));
       const trips = plan.trips;
       const tripTotal = (count: number) =>
         `${count} ${count > 1 ? 'chargements et déchargements' : 'chargement et déchargement'}`;

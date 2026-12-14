@@ -2,6 +2,7 @@ import { visibleUiText } from '../../shared/content/visible-ui-text';
 import { uiText } from '../../shared/content/reference-ui-text';
 import type { Dispatch, SetStateAction } from 'react';
 import { inventoryItems, type Inventory } from '../../moving/domain/inventory/inventory';
+import { customItemVolume } from '../../moving/domain/estimate/moving-estimate-inventory';
 import {
   inventoryItemEstimate,
   referenceItemSubline,
@@ -87,6 +88,7 @@ export function CallInventoryCustomItems({
                     item.format ?? 'medium',
                     Boolean(item.dismantle),
                     item.quantity,
+                    customItemVolume(item),
                   )}
                   label={
                     <button
@@ -124,6 +126,7 @@ export function CallInventoryCustomItems({
                       volumeByFormat: [0.3, 0.5, 0.8],
                     }}
                     imageScope={`custom:${item.id}`}
+                    unitVolume={customItemVolume(item)}
                     format={item.format ?? 'medium'}
                     size={1}
                     quantity={item.quantity}
@@ -182,6 +185,7 @@ export function CallInventoryCustomItems({
               <div className="inventory-quantity">
                 <button
                   type="button"
+                  aria-label={`Retirer ${item.label}`}
                   onClick={() =>
                     update({
                       ...inventory,
@@ -198,6 +202,7 @@ export function CallInventoryCustomItems({
                 <output>{item.quantity}</output>
                 <button
                   type="button"
+                  aria-label={`Ajouter ${item.label}`}
                   onClick={() =>
                     update({
                       ...inventory,

@@ -9,3 +9,19 @@ export const defaultQuoteTerms = [
   'Réserves : toute réserve sur l’état des biens doit être signalée à l’équipe avant son départ. Les cartons fermés par le client voyagent sous sa responsabilité.',
   'Location avec chauffeur : les manœuvres sont fournis et encadrés par le client. Demenag Express répond du véhicule, du chauffeur et du matériel fourni.',
 ].join('\n');
+
+/** Conditions imprimées : une seule durée de validité et les seules clauses de la formule. */
+export function quoteTermsForDocument(terms: string, validityDays: number, billingMode?: string) {
+  return terms
+    .split(/\r?\n/u)
+    .filter(
+      (line) => billingMode === 'driver-rental' || !/^\s*location avec chauffeur\s*:/iu.test(line),
+    )
+    .map((line) =>
+      validityDays > 0 && /^\s*validité\s*:/iu.test(line)
+        ? line.replace(/\d+(?=\s*jours?)/iu, String(validityDays))
+        : line,
+    )
+    .join('\n')
+    .trim();
+}

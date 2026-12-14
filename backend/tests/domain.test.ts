@@ -428,7 +428,9 @@ test('La connexion accepte les comptes historiques enregistrés sans +221', asyn
     { next: () => 'session-1' },
   );
 
-  const session = await auth.login('+221 77 141 12 51');
+  await assert.rejects(auth.login('+221 77 141 12 51'));
+  await assert.rejects(auth.login('+221 77 141 12 51', 'wrong-password'));
+  const session = await auth.login('+221 77 141 12 51', 'correct-password');
   assert.equal(session.user.id, user.id);
   const adminSession = await auth.login('admin@example.com', 'correct-password');
   assert.equal(adminSession.user.id, admin.id);

@@ -265,6 +265,10 @@ export const inventoryItems: InventoryItem[] = [
   ]),
 ];
 
+/** Lower-cases only the first letter, so that "Meuble TV" reads "meuble TV". */
+export const lowerFirst = (label: string) =>
+  label.charAt(0).toLocaleLowerCase('fr-FR') + label.slice(1);
+
 export type InventoryFormat = 'small' | 'medium' | 'large';
 export const inventoryFormats: { value: InventoryFormat; label: string }[] = [
   { value: 'small', label: 'Petit' },

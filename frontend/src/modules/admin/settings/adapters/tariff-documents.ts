@@ -4,6 +4,8 @@ import { inventoryItems } from '../../../moving/domain/inventory/inventory';
 import { referenceInventoryKey } from '../../../moving/domain/inventory/inventory-assembly';
 import { assemblyUnitPrice, labourUnitPrice } from '../../../moving/domain/pricing/labour-price';
 import { defaultRentalKitConfiguration } from '../../../moving/domain/rental-kit';
+import { assetDataUrl } from '../../../shared/adapters/pdf-assets';
+import { addRoundedPdfImage } from '../../quotes/adapters/quote-pdf-render';
 
 type Kind = 'client' | 'agent';
 const money = (value: number) => `${Math.round(value || 0).toLocaleString('fr-FR')} FCFA`;
@@ -18,7 +20,7 @@ const pdfText = (value: unknown) =>
     .replace(/Œ/gu, 'OE')
     .replace(/×/gu, 'x');
 
-export function createTariffDocument(
+export async function createTariffDocument(
   catalogue: Catalogue,
   kind: Kind,
   today = new Date(),
@@ -28,6 +30,9 @@ export function createTariffDocument(
   const margin = kind === 'client' ? 15 : 16;
   const width = 210 - margin * 2;
   const settings = catalogue.settings;
+  const logo = await assetDataUrl('/assets/logo.png?v=20261214').catch(
+    () => settings.invoiceLogo || '',
+  );
   const configuredFill = (value: number | undefined, fallback: number) =>
     Math.max(30, Math.min(100, Number(value) || fallback));
   const standardFill = configuredFill(settings.movingLaborPlanning?.fill, 85);
@@ -141,14 +146,14 @@ export function createTariffDocument(
     doc.rect(0, 0, 210, kind === 'client' ? 40 : 62, 'F');
     doc.setFillColor(246, 215, 60);
     doc.rect(0, kind === 'client' ? 40 : 62, 210, 1.6, 'F');
-    if (settings.invoiceLogo?.startsWith('data:image/')) {
+    if (logo.startsWith('data:image/')) {
       try {
-        doc.addImage(settings.invoiceLogo, 'PNG', margin, kind === 'client' ? 9 : 14, 22, 22);
+        addRoundedPdfImage(doc, logo, margin, kind === 'client' ? 9 : 14, 22, 22);
       } catch {
         /* unsupported image format */
       }
     }
-    const x = margin + (settings.invoiceLogo ? 28 : 0);
+    const x = margin + (logo ? 28 : 0);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(kind === 'client' ? 21 : 20);
     doc.setTextColor(255, 255, 255);
@@ -548,7 +553,7 @@ export async function exportTariffDocument(
   share = false,
   tollPoints: TollPoint[] = [],
 ) {
-  const doc = createTariffDocument(catalogue, kind, new Date(), tollPoints);
+  const doc = await createTariffDocument(catalogue, kind, new Date(), tollPoints);
   const name = `${kind === 'client' ? 'Grille-tarifaire' : 'Guide-tarifaire'}-Demenag-Express-${new Date().toISOString().slice(0, 10)}.pdf`;
   const blob = doc.output('blob');
   if (share && navigator.canShare) {

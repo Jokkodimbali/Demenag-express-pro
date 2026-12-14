@@ -38,6 +38,7 @@ export type CallInventoryProps = {
   estimateInventory?: Inventory;
   audience?: 'admin' | 'client';
   referenceMode?: boolean;
+  manualCalculation?: boolean;
 };
 const inventorySizeRanges: Record<string, [number, number]> = {
   salon: [1, 10],
@@ -57,12 +58,19 @@ const inventorySizeRange = (key: string, historicalMaximum?: number): [number, n
 
 export { assemblyCount };
 
+/** Size given to a second line of the same furniture, kept inside the priced range. */
+export function nextVariantSize(key: string, size: number, historicalMaximum?: number): number {
+  const [, maximum] = inventorySizeRange(key, historicalMaximum);
+  return size < maximum ? size + 1 : size - 1;
+}
+
 export function inventoryItemEstimate(
   item: (typeof inventoryItems)[number],
   size: number,
   format: InventoryFormat,
   dismantle: boolean,
   quantity: number,
+  unitVolume?: number,
 ): string {
   const sizeDescription = item.sizeLabel
     ? `${size} ${size === 1 ? item.sizeLabel.replace(/s$/u, '') : item.sizeLabel}${item.sizeName ? ` · ${item.sizeName(size)}` : ''}`
@@ -71,7 +79,7 @@ export function inventoryItemEstimate(
         inventoryFormats.find((option) => option.value === format)?.label.toLowerCase() ||
         'standard'
       : '';
-  const volume = estimatedInventoryItemVolume(item.key, size, dismantle, format);
+  const volume = unitVolume ?? estimatedInventoryItemVolume(item.key, size, dismantle, format);
   const unitLabel = volume.toFixed(2).replace('.', ',');
   const totalLabel = (volume * Math.max(1, quantity)).toFixed(2).replace('.', ',');
   return `${sizeDescription ? `${sizeDescription} · ` : ''}${quantity > 0 ? `${quantity} × ≈ ${unitLabel} = ≈ ${totalLabel} m³` : `≈ ${unitLabel} m³ / unité`}`;
@@ -83,10 +91,11 @@ export function referenceItemSubline(
   format: InventoryFormat,
   dismantle: boolean,
   quantity: number,
+  unitVolume?: number,
 ): string {
   const volume =
     quantity > 0
-      ? `≈ ${(estimatedInventoryItemVolume(item.key, size, dismantle, format) * quantity).toFixed(2).replace('.', ',')} m³`
+      ? `≈ ${((unitVolume ?? estimatedInventoryItemVolume(item.key, size, dismantle, format)) * quantity).toFixed(2).replace('.', ',')} m³`
       : '';
   const hint = item.hasFormat ? inventoryFormatHint(item.key, format) : '';
   return [volume, hint].filter(Boolean).join(' · ');
@@ -211,6 +220,7 @@ export function InventoryHoverCard({
   onSelectSize,
   imageScope,
   historicalMaximum,
+  unitVolume,
 }: {
   item: (typeof inventoryItems)[number];
   format: InventoryFormat;
@@ -221,6 +231,7 @@ export function InventoryHoverCard({
   onSelectSize: (size: number) => void;
   imageScope?: string;
   historicalMaximum?: number;
+  unitVolume?: number;
 }) {
   const { user } = useApp();
   const formatOptions = item.hasFormat ? inventoryFormats : [];
@@ -242,7 +253,8 @@ export function InventoryHoverCard({
     : [];
   const hasDismantleVolumeReduction = item.key !== 'climatiseur';
   const canDismantle = true;
-  const currentVolume = estimatedInventoryItemVolume(item.key, size, dismantle, format);
+  const currentVolume =
+    unitVolume ?? estimatedInventoryItemVolume(item.key, size, dismantle, format);
   const dismantlePercent = Math.round((1 - inventoryDismantleFactor(item.key)) * 100);
   const volumeLabel = (volume: number) => `≈ ${volume.toFixed(2).replace('.', ',')} m³`;
   const scope = imageScope ?? item.key;

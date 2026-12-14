@@ -49,6 +49,10 @@ const labels: Record<string, string> = {
   ventilateur: 'ventilateur',
   ventilo: 'ventilateur',
   gaz: 'bonbonne de gaz',
+  carton: 'carton',
+  sac: 'sac ou valise',
+  velo: 'vélo',
+  pot: 'pot de fleurs',
 };
 const sizeDefaults: Record<string, { size: string; default: number }> = {
   salon: { size: 'place', default: 5 },

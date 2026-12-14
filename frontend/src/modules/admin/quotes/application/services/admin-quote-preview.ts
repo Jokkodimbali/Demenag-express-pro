@@ -25,6 +25,11 @@ import { normalizePendingQuotePrice } from '../../../../../../../shared/quote-pr
 import { taxiFareForDistance } from '../../../../../../../shared/taxi-distance-tariffs.js';
 
 type ExtraOption = [keyof Options, string, string];
+const assemblyKeys: Partial<Record<keyof Options, string>> = {
+  desk: 'bureau',
+  wardrobe: 'armoire',
+  bed: 'lit',
+};
 type QuoteLine = { label: string; quantity: number; unitPrice: number; total: number };
 
 function isManoeuvreOvertimeLine(label: string) {
@@ -163,10 +168,7 @@ export function createAdminQuotePreview(input: {
         key === 'labour'
           ? config.labourUnitPriceOverride || labourPrice
           : settings
-            ? assemblyUnitPrice(
-                settings,
-                key === 'desk' ? 'bureau' : key === 'wardrobe' ? 'armoire' : 'lit',
-              )
+            ? assemblyUnitPrice(settings, assemblyKeys[key]!)
             : 0;
       return {
         label,
@@ -191,6 +193,12 @@ export function createAdminQuotePreview(input: {
           !(config.billingMode === 'driver-rental' && /^Man[œo]uvre/iu.test(line.label)),
       )
       .map((line) => {
+        // Les montages suivent les tarifs figés de la réservation, comme à l’enregistrement.
+        const assembly = extras.find(([key, label]) => key !== 'labour' && label === line.label);
+        if (assembly && settings) {
+          const unitPrice = assemblyUnitPrice(settings, assemblyKeys[assembly[0]]!);
+          return { ...line, unitPrice, total: line.quantity * unitPrice };
+        }
         if (!line.label.startsWith('Manœuvre')) return line;
         const unitPrice =
           config.labourUnitPriceOverride ||
@@ -334,7 +342,7 @@ export function createAdminQuotePreview(input: {
     previewLines,
     subtotal,
     discount,
-    discountLabel,
+    discountLabel: priceSnapshot.discountLabel ?? discountLabel,
     total,
     priceSnapshot,
     availableMenuLines,

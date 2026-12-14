@@ -826,6 +826,7 @@ export function AdminCreateQuote({ publicRequest = false }: { publicRequest?: bo
               manualLegMinutes={quoteConfig.calcMode === 'manual' ? quoteConfig.legMinutes : 0}
               hasToll={tollLines.some((line) => line.quantity * line.unitPrice > 0)}
               onManualCalculation={enterManualCalculation}
+              manualCalculation={quoteConfig.calcMode === 'manual'}
               heatOff={quoteConfig.heatOff}
               heatRest={quoteConfig.heatRest}
               onHeatChange={

@@ -85,7 +85,12 @@ export function registerBookingRoutes(
   app.post(apiRoutes.bookings, authenticate, async (req, res) => {
     const actor = getActor(res);
     const input = bookingSchema.parse(req.body);
-    const booking = await deps.moving.create(actor, input);
+    let created = false;
+    const booking = await deps.moving.create(actor, input, () => {
+      created = true;
+    });
+    // Une demande rejouée après une coupure réseau ne notifie pas une seconde fois.
+    if (!created) return void res.status(201).json(booking);
     const vehicleAvailability =
       actor.role === 'client' && booking.date
         ? await deps.moving.checkClientVehicleSlot(actor, {

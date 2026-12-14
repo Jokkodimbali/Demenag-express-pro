@@ -25,6 +25,7 @@ import {
   InventorySizeStepper,
   InventoryFormatSelector,
   InventoryHoverCard,
+  nextVariantSize,
 } from './CallInventoryWidgets';
 
 export function CallInventory({
@@ -48,6 +49,7 @@ export function CallInventory({
   estimateInventory,
   audience = 'admin',
   referenceMode = false,
+  manualCalculation,
 }: CallInventoryProps) {
   const {
     customLabel,
@@ -96,6 +98,7 @@ export function CallInventory({
     estimateInventory,
     audience,
     referenceMode,
+    manualCalculation,
   });
   const availableInventoryItems = inventoryItems.filter(
     (item) =>
@@ -537,7 +540,11 @@ export function CallInventory({
                                       id: crypto.randomUUID(),
                                       itemKey: item.key,
                                       quantity: 1,
-                                      size: entry.size + 1,
+                                      size: nextVariantSize(
+                                        item.key,
+                                        entry.size,
+                                        historicalSizeMaximum[item.key],
+                                      ),
                                       dismantle: entry.dismantle,
                                       menuisier: entry.menuisier,
                                       origin: entry.origin,
@@ -547,7 +554,7 @@ export function CallInventory({
                               }
                             >
                               {audience === 'admin' || referenceMode
-                                ? `+ Ajouter ${['table-basse', 'table-manger', 'chaise', 'bibliotheque', 'vitrine', 'coiffeuse', 'commode', 'television', 'cuisiniere', 'machine-laver'].includes(item.key) ? 'une' : 'un'} ${item.label.toLowerCase()}`
+                                ? `+ Ajouter ${['table-basse', 'table-manger', 'armoire', 'chaise', 'bibliotheque', 'vitrine', 'coiffeuse', 'commode', 'television', 'cuisiniere', 'machine-laver'].includes(item.key) ? 'une' : 'un'} ${item.label.toLowerCase()}`
                                 : '+ Autre taille'}
                             </button>
                           )}
@@ -713,6 +720,7 @@ export function CallInventory({
                               <div className="inventory-quantity">
                                 <button
                                   type="button"
+                                  aria-label={`Retirer ${item.label}`}
                                   onClick={() =>
                                     update({
                                       ...inventory,
@@ -729,6 +737,7 @@ export function CallInventory({
                                 <output>{variant.quantity}</output>
                                 <button
                                   type="button"
+                                  aria-label={`Ajouter ${item.label}`}
                                   onClick={() =>
                                     update({
                                       ...inventory,
@@ -746,6 +755,7 @@ export function CallInventory({
                               <button
                                 type="button"
                                 className="inventory-variant-add"
+                                aria-label={`Supprimer la ligne ${item.label}`}
                                 onClick={() =>
                                   update({
                                     ...inventory,

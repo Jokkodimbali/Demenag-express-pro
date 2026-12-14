@@ -1,5 +1,13 @@
-const CACHE_NAME = 'demenag-shell-v3';
-const APP_SHELL = ['/', '/manifest.webmanifest', '/assets/pwa-192.png', '/assets/pwa-512.png'];
+const CACHE_NAME = 'demenag-shell-v5';
+const APP_SHELL = [
+  '/',
+  '/manifest.webmanifest',
+  '/assets/logo.png?v=20261214',
+  '/assets/logo-dark.png?v=20261214',
+  '/assets/logo-horizontal.png',
+  '/assets/pwa-192.png?v=20261214',
+  '/assets/pwa-512.png?v=20261214',
+];
 
 function cacheResponse(request, response) {
   const responseCopy = response.clone();

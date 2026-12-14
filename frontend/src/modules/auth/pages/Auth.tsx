@@ -43,11 +43,7 @@ export function Auth() {
     <div className="auth-page">
       <div className="auth-card">
         <div className="auth-brand">
-          <img src="/assets/logo.png" alt="" />
-          <span>
-            <strong>{uiText['demenagEXPRESS']}</strong>
-            <small>{uiText['proMTH']}</small>
-          </span>
+          <img src="/assets/logo-horizontal.png" alt="Demenag Express Pro" />
         </div>
         <h1>{uiText['monCOMPTE']}</h1>
         {!resetMode && (

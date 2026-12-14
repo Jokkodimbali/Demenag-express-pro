@@ -67,7 +67,7 @@ export async function downloadPlanningWeekPdf(
   const cellX = [margin, margin + 28, margin + 52, margin + 112, margin + 138, margin + 200];
   const cellWidths = [27, 23, 58, 25, 60, pageWidth - margin - (margin + 200)];
   let y = 16;
-  const logo = await assetDataUrl('/assets/logo.png').catch(() => '');
+  const logo = await assetDataUrl('/assets/logo-dark.png?v=20261214').catch(() => '');
   if (logo) {
     pdf.addImage(logo, logo.startsWith('data:image/jpeg') ? 'JPEG' : 'PNG', margin, y - 5, 13, 13);
   }

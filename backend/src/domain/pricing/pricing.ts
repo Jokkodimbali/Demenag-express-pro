@@ -166,7 +166,7 @@ export function calculatePrice(
     if (quantity) lines.push({ label, quantity, unitPrice, total: quantity * unitPrice });
   for (const line of extraLines) {
     requireValue(
-      line.label.trim().length >= 2 &&
+      line.label.trim().length >= 1 &&
         (Number.isInteger(line.quantity) ||
           (line.label.startsWith('Frais taxi') && line.quantity > 0) ||
           ((line.label.startsWith('Majoration de travail de nuit') ||

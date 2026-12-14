@@ -33,7 +33,7 @@ const catalogue = {
 } as Catalogue;
 
 async function pdfText(kind: 'client' | 'agent', tollPoints: TollPoint[] = []) {
-  const document = createTariffDocument(
+  const document = await createTariffDocument(
     catalogue,
     kind,
     new Date('2026-11-06T12:00:00Z'),

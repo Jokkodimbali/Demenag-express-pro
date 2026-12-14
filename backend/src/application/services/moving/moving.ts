@@ -230,7 +230,7 @@ export class MovingService implements MovingUseCases {
     }
     return { unavailableSlots };
   }
-  async create(user: User, input: BookingInput) {
+  async create(user: User, input: BookingInput, onCreated?: () => void) {
     requireActiveUser(user);
     requireValue(
       user.role === 'client' || user.role === 'admin',
@@ -247,7 +247,8 @@ export class MovingService implements MovingUseCases {
       input.options,
       input.workAccess,
       input.trips ?? 1,
-      input.distanceKmOverride ?? undefined,
+      // Seule l’administration peut imposer une distance : elle change la tranche de prix.
+      user.role === 'admin' ? (input.distanceKmOverride ?? undefined) : undefined,
       input.date,
     );
     if (user.role !== 'admin')
@@ -281,7 +282,7 @@ export class MovingService implements MovingUseCases {
             };
           })()
         : null;
-    return this.bookings.create(
+    const created = await this.bookings.create(
       {
         id,
         reference: `DEM-${this.clock.now().getUTCFullYear()}-${id.slice(0, 8).toUpperCase()}`,
@@ -328,6 +329,8 @@ export class MovingService implements MovingUseCases {
       },
       input.requestId,
     );
+    onCreated?.();
+    return created;
   }
   async updateClientRequest(user: User, id: string, input: BookingInput, version: number) {
     requireActiveUser(user);
@@ -359,7 +362,7 @@ export class MovingService implements MovingUseCases {
       input.options,
       input.workAccess,
       input.trips ?? 1,
-      input.distanceKmOverride ?? undefined,
+      undefined,
       input.date,
     );
     if (input.date) validateDate(input.date, this.clock.now(), settings, input.timeSlot);
@@ -388,10 +391,14 @@ export class MovingService implements MovingUseCases {
       ...currentVehicle,
       prices: pricingSnapshot.vehiclePrices[input.vehicleId] ?? currentVehicle.prices,
     };
+    // Une distance corrigée par l’administration reste valable tant que le trajet ne change pas.
+    const sameRoute =
+      String(route.from) === String(booking.from) && String(route.to) === String(booking.to);
+    const distanceKm = sameRoute ? booking.distanceKm : route.distanceKm;
     const estimate = calculatePrice(
       vehicle,
       pricingSettings,
-      route.distanceKm,
+      distanceKm,
       input.options,
       input.trips ?? 1,
       null,
@@ -425,7 +432,7 @@ export class MovingService implements MovingUseCases {
         vehicle,
         from: route.from,
         to: route.to,
-        distanceKm: route.distanceKm,
+        distanceKm,
         fromAddress: input.fromAddress,
         toAddress: input.toAddress,
         date: input.date || null,

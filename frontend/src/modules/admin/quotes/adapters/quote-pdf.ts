@@ -4,7 +4,7 @@ import { drawQuoteSignature } from './quote-pdf-signature';
 import { drawQuoteTerms } from './quote-pdf-terms';
 import { money, referenceTierLabels } from '../../../shared/application/presentation/format';
 import { referenceDwellingVolume } from '../../../moving/domain/estimate/reference-inventory-note';
-import { defaultQuoteTerms } from '../../../moving/domain/quote-terms';
+import { defaultQuoteTerms, quoteTermsForDocument } from '../../../moving/domain/quote-terms';
 import type { Booking, Quote, Settings } from '../../../shared/domain/model';
 import { durationLabel, quotePdfNotes } from './quote-pdf-text';
 import { quoteAmountInFrench } from './quote-pdf-number';
@@ -71,8 +71,8 @@ export async function downloadQuote(
 
   function pdfHead(title: string, subtitle: string, detail: string) {
     const headY = 16;
-    const logoWidth = logo ? 13 : 0;
-    if (logo) addRoundedPdfImage(doc, logo, margin, headY - 4, 13, 13);
+    const logoWidth = logoOnLight ? 13 : 0;
+    if (logoOnLight) addRoundedPdfImage(doc, logoOnLight, margin, headY - 4, 13, 13);
     const titleX = margin + logoWidth + (logoWidth ? 4 : 0);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(14);
@@ -81,15 +81,14 @@ export async function downloadQuote(
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(9);
     doc.setTextColor(90, 97, 104);
-    const detailWidth = detail ? doc.getTextWidth(cleanPdfText(detail)) + 6 : 0;
+    if (detail) doc.text(cleanPdfText(detail), right, headY + 3, { align: 'right' });
     if (subtitle) {
-      const subtitleLines = doc.splitTextToSize(
-        cleanPdfText(subtitle),
-        pageWidth - margin - titleX - detailWidth,
-      ) as string[];
+      const text = cleanPdfText(subtitle);
+      while (doc.getTextWidth(text) > right - titleX && doc.getFontSize() > 7)
+        doc.setFontSize(doc.getFontSize() - 0.25);
+      const subtitleLines = doc.splitTextToSize(text, right - titleX) as string[];
       doc.text(subtitleLines[0] ?? '', titleX, headY + 8.4);
     }
-    if (detail) doc.text(cleanPdfText(detail), right, headY + 8.4, { align: 'right' });
     doc.setFillColor(30, 32, 35);
     doc.rect(margin, headY + 12, contentWidth, 0.7, 'F');
     doc.setFillColor(246, 215, 60);
@@ -98,7 +97,12 @@ export async function downloadQuote(
   }
 
   // En-tête du document de référence.
-  const logo = await assetDataUrl('/assets/logo.png').catch(() => settings.invoiceLogo || '');
+  const logo = await assetDataUrl('/assets/logo.png?v=20261214').catch(
+    () => settings.invoiceLogo || '',
+  );
+  const logoOnLight = await assetDataUrl('/assets/logo-dark.png?v=20261214').catch(
+    () => settings.invoiceLogo || '',
+  );
   doc.setFillColor(30, 32, 35);
   doc.rect(0, 0, pageWidth, 40, 'F');
   addRoundedPdfImage(doc, logo, margin, 9, 22, 22);
@@ -206,14 +210,18 @@ export async function downloadQuote(
     doc.text(label, x + 5, y + 7);
     doc.setFontSize(11);
     doc.setTextColor(30, 32, 35);
-    const valueLines = doc.splitTextToSize(cleanPdfText(value), infoWidth - 9) as string[];
-    doc.text(valueLines[0] || '', x + 5, y + 13.5);
+    const text = cleanPdfText(value);
+    while (doc.getTextWidth(text) > infoWidth - 9 && doc.getFontSize() > 8)
+      doc.setFontSize(doc.getFontSize() - 0.5);
+    const valueLines = (doc.splitTextToSize(text, infoWidth - 9) as string[]).slice(0, 2);
+    const wrapped = valueLines.length > 1;
+    doc.text(valueLines, x + 5, y + (wrapped ? 12 : 13.5));
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(9);
     doc.setTextColor(90, 97, 104);
     const detailLines = doc.splitTextToSize(cleanPdfText(detail), infoWidth - 9) as string[];
     if (detailLines.length > 1) doc.setFontSize(7.5);
-    doc.text(detailLines, x + 5, y + (detailLines.length > 1 ? 17 : 19));
+    doc.text(detailLines, x + 5, y + (detailLines.length > 1 ? 17 : wrapped ? 20.5 : 19));
   });
 
   y += infoHeight + 5;
@@ -315,7 +323,10 @@ export async function downloadQuote(
       doc.addPage();
       y = 24;
       tableHeader();
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9.5);
     }
+    const toBeSet = line.total === 0 && /à fixer/iu.test(line.label);
     doc.setTextColor(30, 32, 35);
     if (index % 2) {
       doc.setFillColor(244, 245, 247);
@@ -324,12 +335,12 @@ export async function downloadQuote(
     doc.text(labelLines, margin + 4, y + 5.6);
     doc.setTextColor(90, 97, 104);
     doc.text(String(line.quantity), qtyX, y + 5.6, { align: 'right' });
-    if (!/^Man[œo]uvre/iu.test(line.label) && Number.isInteger(line.unitPrice)) {
+    if (!toBeSet && !/^Man[œo]uvre/iu.test(line.label) && Number.isInteger(line.unitPrice)) {
       doc.text(pdfMoney(line.unitPrice), unitX, y + 5.6, { align: 'right' });
     }
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(30, 32, 35);
-    doc.text(pdfMoney(line.total), amountX, y + 5.6, { align: 'right' });
+    doc.text(toBeSet ? 'À fixer' : pdfMoney(line.total), amountX, y + 5.6, { align: 'right' });
     y += rowHeight;
   }
   doc.line(margin, y, right, y);
@@ -579,7 +590,11 @@ export async function downloadQuote(
       [92, 99, 106],
     );
   }
-  const terms = (settings.quoteTerms || defaultQuoteTerms).trim();
+  const terms = quoteTermsForDocument(
+    settings.quoteTerms || defaultQuoteTerms,
+    validityDays,
+    documentQuote?.billingMode,
+  );
   // Espaces de signature et cachet comme sur le document de référence.
   let signatureY = y + 3;
   let signatureHeight = paymentText ? Math.min(108, 286 - signatureY) : 50;
@@ -610,7 +625,7 @@ export async function downloadQuote(
       settings,
       reference: documentQuote?.reference || booking.reference,
       terms,
-      logo,
+      logo: logoOnLight,
       margin,
       right,
       contentWidth,

@@ -87,7 +87,7 @@ export function FleetVehicleImagePreview({ vehicle }: { vehicle: Vehicle }) {
         </span>
         <span className="fleet-dimension-volume-chip">
           {uiText['volume']}
-          {volume} {uiText['m³']}
+          {volume}
         </span>
       </div>
       <div

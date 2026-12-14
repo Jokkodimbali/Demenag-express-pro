@@ -37,7 +37,7 @@ export function AdminQuoteCalculationDetails({
     {
       label: visibleUiText.calculationRows[0],
       value: `${inventoryCount} objets`,
-      detail: `${estimate.volume.toFixed(1).replace('.', ',')} m³ · capacité ${vehicle.volume} m³`,
+      detail: `${estimate.volume.toFixed(1).replace('.', ',')} m³ · capacité ${vehicle.volume.replace(/\s*m³$/u, '')} m³`,
     },
     {
       label: visibleUiText.calculationRows[1],

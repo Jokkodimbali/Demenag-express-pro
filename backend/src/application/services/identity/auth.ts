@@ -53,9 +53,8 @@ export class AuthService implements AuthUseCases {
         (await this.users.findByPhone(normalizedPhone.slice('+221'.length)));
     }
     const valid =
-      user?.role === 'admin' || user?.role === 'driver'
-        ? Boolean(password) && (await this.passwords.verify(password ?? '', user.passwordHash))
-        : !isEmail && Boolean(user);
+      Boolean(user && password) &&
+      (await this.passwords.verify(password ?? '', user!.passwordHash));
     if (!user || user.active === false || !valid)
       throw new AppError(401, messages.telephoneOuMotDePasseIncorrect);
     return this.issue({ id: user.id, name: user.name, phone: user.phone, role: user.role });

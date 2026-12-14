@@ -1,5 +1,5 @@
 import type { BookingInventorySource, Options, Settings } from '../../../shared/domain/model';
-import { inventoryItems } from './inventory';
+import { inventoryItems, lowerFirst } from './inventory';
 import { assemblyUnitPrice } from '../pricing/labour-price';
 
 export const referenceInventoryAliases: Record<string, string> = {
@@ -64,7 +64,7 @@ export function inventoryAssemblyLines(
     if (entry && (entry.dismantle || (['salon', 'chaise'].includes(item.key) && entry.menuisier)))
       append(
         item.key,
-        item.label.toLocaleLowerCase('fr-FR'),
+        lowerFirst(item.label),
         entry.quantity,
         entry.size,
         entry.origin ?? 'local',
@@ -78,7 +78,7 @@ export function inventoryAssemblyLines(
         continue;
       append(
         item.key,
-        item.label.toLocaleLowerCase('fr-FR'),
+        lowerFirst(item.label),
         variant.quantity,
         variant.size,
         variant.origin ?? 'local',

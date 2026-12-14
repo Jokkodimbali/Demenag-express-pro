@@ -16,6 +16,7 @@ import {
   estimateCallInventory,
   historicalInventorySizeMaximum,
   inventoryEntryWithPatch,
+  inventoryEstimateUpdates,
   reconcileAssemblyOptions,
   summarizeCallInventory,
 } from '../services/call-inventory-policy';
@@ -40,6 +41,7 @@ export function useCallInventory({
   estimateInventory,
   audience,
   referenceMode,
+  manualCalculation = false,
 }: {
   draft: Draft;
   setDraft: Dispatch<SetStateAction<Draft>>;
@@ -57,6 +59,7 @@ export function useCallInventory({
   estimateInventory?: Inventory;
   audience: 'admin' | 'client';
   referenceMode: boolean;
+  manualCalculation?: boolean;
 }) {
   const { catalogue } = useApp();
   const customInventoryTypes = catalogue?.settings.customInventoryTypes ?? [];
@@ -121,17 +124,18 @@ export function useCallInventory({
       heatOff,
       heatRest,
     });
+    const updates = inventoryEstimateUpdates(estimate, manualCalculation);
     setDraft((current) => {
       const options = reconcileAssemblyOptions(
         current.options,
         nextInventory,
         current.inventory,
         maxOptions,
-        estimate && estimate.volume > 0 ? estimate.crew : undefined,
+        updates.crew,
       );
       return { ...current, inventory: nextInventory, options };
     });
-    if (estimate?.trips) onApplyEstimate(selectedVehicleId, estimate.trips);
+    if (updates.trips) onApplyEstimate(selectedVehicleId, updates.trips);
   };
   const clearInventory = () => {
     setInventoryError('');

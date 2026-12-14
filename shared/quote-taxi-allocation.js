@@ -36,7 +36,22 @@ export function applyTaxiToManoeuvrePrice(price, taxiAmount) {
     if (cursor === index) lines.push(adjustedLine);
     if (!isManoeuvre(line)) lines.push(line);
   });
-  return { ...price, lines, total: price.total === null ? null : price.total + taxiAmount };
+  return {
+    ...price,
+    lines,
+    total: price.total === null ? null : price.total + taxiAmount,
+    ...(price.discountLabel ? { discountLabel: taxiDiscountLabel(price, taxiAmount > 0) } : {}),
+  };
+}
+
+const taxiExcluded = ' · hors frais de taxi';
+
+// Une remise en % porte sur le montant avant les frais de taxi : le devis doit le dire.
+function taxiDiscountLabel(price, hasTaxi) {
+  const label = price.discountLabel.replace(taxiExcluded, '');
+  return hasTaxi && price.discountType === 'pct' && price.discount > 0
+    ? `${label}${taxiExcluded}`
+    : label;
 }
 
 export function removeTaxiFromManoeuvrePrice(price, taxiAmount) {
